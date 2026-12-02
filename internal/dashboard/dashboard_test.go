@@ -364,23 +364,18 @@ func TestDemoModeKeepsHeaderNavigationAnchored(t *testing.T) {
 }
 
 // Policy-backed budgets are intentionally not exposed in the user-facing
-// Usage and My team views until the policy model is ready for general use.
+// Usage and My team views in cluster mode until the policy model is ready for
+// general use. Standalone account budgets use the existing local USD gate.
 func TestUserAndManagerViewsHidePolicyBudgetUI(t *testing.T) {
 	for _, file := range []string{"account.html", "manager.html"} {
-		data, err := FS.ReadFile(file)
-		if err != nil {
-			t.Fatal(err)
-		}
+		data := readMode(t, file, false)
 		for _, unwanted := range []string{`id="kpi-budget"`, `id="kpiBudgetTile"`, `>Monthly budget<`, `>Team budget<`} {
 			if bytes.Contains(data, []byte(unwanted)) {
 				t.Errorf("%s still exposes policy-backed budget UI %q", file, unwanted)
 			}
 		}
 	}
-	data, err := FS.ReadFile("account.html")
-	if err != nil {
-		t.Fatal(err)
-	}
+	data := readMode(t, "account.html", false)
 	if !bytes.Contains(data, []byte(".kpis{display:grid;grid-template-columns:repeat(3,1fr)")) {
 		t.Error("account.html must use three equal KPI columns after removing Monthly budget")
 	}

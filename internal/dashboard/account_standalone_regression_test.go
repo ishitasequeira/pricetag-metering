@@ -17,6 +17,7 @@ func TestStandaloneAccountControlsRender(t *testing.T) {
 		"key-search", "key-state", "key-size", "keys-refresh", "key-pages",
 		"custom-expiry-field", "custom-expiry", "reveal-download",
 		"account-impersonation", "account-impersonation-name",
+		"kpi-budget", "kpi-budget-bar", "kpi-budget-note",
 	} {
 		if !strings.Contains(page, `id="`+id+`"`) {
 			t.Errorf("standalone account lost control %q", id)
@@ -27,8 +28,11 @@ func TestStandaloneAccountControlsRender(t *testing.T) {
 			t.Errorf("standalone account lost %q", want)
 		}
 	}
+	if strings.Index(page, `id="account-impersonation"`) > strings.Index(page, `id="kpi-budget"`) {
+		t.Error("impersonation banner must precede monthly budget")
+	}
 	cluster := string(readMode(t, "account.html", false))
-	for _, standaloneOnly := range []string{`id="key-search"`, `id="reveal-download"`, "/* ACCOUNT_KEY_CONTROLS */"} {
+	for _, standaloneOnly := range []string{`id="key-search"`, `id="reveal-download"`, `id="kpi-budget"`, `id="kpi-budget-note"`, `>Monthly budget<`, "/* ACCOUNT_KEY_CONTROLS */"} {
 		if strings.Contains(cluster, standaloneOnly) {
 			t.Errorf("standalone control leaked into cluster: %s", standaloneOnly)
 		}
@@ -105,7 +109,7 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const input = JSON.parse(require('node:fs').readFileSync(0, 'utf8'));
 const flush = async () => { for(let i=0;i<8;i++) await new Promise(setImmediate); };
-function setup(impersonating, pendingIdentity=false) {
+function setup(impersonating, pendingIdentity=false, budget={}) {
   const elements = new Map(), calls = [], downloads = [], blobs = [];
   let revokeButtons=[];
   let resolveIdentity; const identityReady = pendingIdentity ? new Promise(resolve=>{resolveIdentity=resolve;}) : Promise.resolve();
@@ -139,14 +143,16 @@ function setup(impersonating, pendingIdentity=false) {
     });
     return revokeButtons;
   },createElement:()=>new Element(),body:new Element(),documentElement:new Element()};
-  const context = {document, console, Blob, URLSearchParams, location:{search:'?tab=keys',href:'https://example.test/account?tab=keys',pathname:'/account'},history:{replaceState:()=>{}},
+  const context = {document, console, Blob, performance:{now:()=>0},requestAnimationFrame:fn=>{fn(1200);return 1;},cancelAnimationFrame:()=>{}, URLSearchParams, location:{search:'?tab=keys',href:'https://example.test/account?tab=keys',pathname:'/account'},history:{replaceState:()=>{}},
     URL:class extends URL { static createObjectURL(blob){blobs.push(blob);return 'blob:test';} static revokeObjectURL(){} },
     setTimeout:()=>1,clearTimeout:()=>{},confirm:()=>true, navigator:{clipboard:{writeText:async()=>{}}},
     window:{addEventListener:()=>{},matchMedia:()=>({matches:true})},
     fetch:async(url,opts={})=>{calls.push({url,...opts}); let data;
-      if(url==='/api/v1/whoami') { await identityReady; data={user:'alice@example.test',impersonating}; }
+      if(url==='/api/v1/whoami') { await identityReady; data={user:'alice@example.test',impersonating,quota:budget.identity}; }
       else if(url==='/api/v1/me/keys'&&opts.method==='POST') data={key:'secret-key',id:'created-key'};
       else if(url==='/api/v1/me/keys') data={data:keys};
+      else if(url.startsWith('/api/v1/me/usage/summary?')) data={overview:{},quota:budget.summary};
+      else if(url.startsWith('/api/v1/me/usage/')) data=[];
       else if(opts.method==='DELETE') data=null;
       else throw new Error('Unexpected request '+url);
       return {ok:true,status:200,json:async()=>data};
@@ -155,6 +161,37 @@ function setup(impersonating, pendingIdentity=false) {
   return {get,calls,downloads,blobs,keys,resolveIdentity,revokes:()=>revokeButtons};
 }
 (async()=>{
+  for(const [quota,value,note,width] of [
+    [{limit_usd:100,spent_usd:25},'25%','$25.00 of $100.00','25%'],
+    [{limit_usd:100,spent_usd:125},'125%','$125.00 of $100.00','100%'],
+    [{limit_usd:100,spent_usd:0},'0%','$0.00 of $100.00','0%'],
+    [{exempt:true,limit_usd:100,spent_usd:125},'Exempt','Administrator — exempt from the USD budget gate','0%'],
+    [undefined,'—','no dollar budget configured','0%'],
+    [{limit_usd:0,spent_usd:10},'—','no dollar budget configured','0%']
+  ]) {
+    const account=setup(false,false,{summary:quota}); await flush();
+    account.get('tab-usage').click(); await flush();
+    assert.equal(account.get('kpi-budget').textContent,value);
+    assert.equal(account.get('kpi-budget-note').textContent,note);
+    assert.equal(account.get('kpi-budget-bar').style.width,width);
+    if(value==='125%')assert.equal(account.get('kpi-budget-bar').className,'over');
+  }
+  const fallback=setup(false,true,{identity:{limit_usd:80,spent_usd:20}});
+  fallback.get('tab-usage').click(); await flush();
+  fallback.resolveIdentity(); await flush();
+  assert.equal(fallback.get('kpi-budget-note').textContent,'$20.00 of $80.00','late whoami quota refreshes missing summary quota');
+  const preferred=setup(false,false,{identity:{limit_usd:80,spent_usd:20},summary:{limit_usd:200,spent_usd:100}}); await flush();
+  preferred.get('tab-usage').click(); await flush();
+  assert.equal(preferred.get('kpi-budget-note').textContent,'$100.00 of $200.00','usage summary quota takes precedence');
+  const changingQuota={summary:{limit_usd:100,spent_usd:150}};
+  const changing=setup(false,false,changingQuota); await flush();
+  changing.get('tab-usage').click(); await flush();
+  changingQuota.summary={exempt:true}; changing.get('tab-usage').click(); await flush();
+  assert.equal(changing.get('kpi-budget').textContent,'Exempt');
+  assert.equal(changing.get('kpi-budget-bar').className,'','exempt clears over-limit styling');
+  changingQuota.summary=undefined; changing.get('tab-usage').click(); await flush();
+  assert.equal(changing.get('kpi-budget-note').textContent,'no dollar budget configured','missing quota clears stale allowance');
+  assert.equal(changing.get('kpi-budget-bar').style.width,'0%');
   const normal=setup(false); await flush();
   const {get,calls}=normal;
   const countRows=()=> (get('key-rows').innerHTML.match(/<tr\b/g)||[]).length;
