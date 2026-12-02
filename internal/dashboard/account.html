@@ -1258,9 +1258,6 @@
         '<td style="color:var(--t2)">'+(k.lastUsedAt?when(k.lastUsedAt):'never')+'</td>'+
         '<td style="text-align:right">'+action+'</td></tr>';
     }).join('');
-//MODE:standalone
-    if(!page.rows.length)$('key-rows').innerHTML='<tr><td colspan="7"><div class="empty">No keys match these filters.</div></td></tr>';
-//MODE:end
     Array.prototype.forEach.call(document.querySelectorAll('[data-revoke]'), function(btn){
       btn.onclick=function(){
         state.revokeId=btn.getAttribute('data-revoke');
