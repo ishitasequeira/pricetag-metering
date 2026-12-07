@@ -71,7 +71,7 @@ The mockup uses the existing modal title, progress bar, and Back / Cancel / Next
 2. Should the Provider keys page be read-only, or should admins be able to create alias metadata?
 3. Who owns secret provisioning and rotation: platform ops, security, or the provider owner?
 4. Should the rule wizard show the effective key preview per user/group, or only per rule?
-5. Should the UI expose the secret reference (Vault path / Secret name) or only status and owner?
+5. Should the UI expose the Kubernetes Secret key name or only status and owner?
 6. Do we need a separate “Provider keys” nav item, or should it live under Model Access?
 7. For multiple aliases per provider later, how should precedence be shown in the UI?
 
@@ -88,4 +88,5 @@ It assumes the design decisions in issue #174:
 - role entitlements plus per-person overrides;
 - provider-scoped entitlements;
 - no key material in metering or the dashboard;
-- Vault remains an open decision.
+- Kubernetes Secrets remain the key store;
+- Praxis needs an alias-aware credential-injection change.

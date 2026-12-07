@@ -313,7 +313,7 @@
           </div>
         </div>
         <div class="small">Key aliases are defined in <a class="link" href="#keys" data-go="keys">Admin → Provider keys</a>. Secret values are never shown here.</div>
-        <div class="annot" style="margin-top:10px">Storage source: Vault (pending decision) · detail page shows only reference/status.</div>
+        <div class="annot" style="margin-top:10px">Storage source: Kubernetes Secret (provider-credentials) · detail page shows only key name/status.</div>
       </aside>
     </div>
   </section>
@@ -341,7 +341,7 @@
 
           <table>
             <thead>
-              <tr><th>Provider</th><th>Alias</th><th>Purpose</th><th>Secret reference</th><th>Status</th><th>Used by</th></tr>
+              <tr><th>Provider</th><th>Alias</th><th>Purpose</th><th>Kubernetes Secret key</th><th>Status</th><th>Used by</th></tr>
             </thead>
             <tbody>
               <tr>
@@ -356,7 +356,7 @@
                 <td><strong>OpenAI</strong><div class="annot">API key</div></td>
                 <td><strong>daybreak</strong><div class="annot">openai-daybreak</div></td>
                 <td>Daybreak-enabled OpenAI project</td>
-                <td><span class="badge b-org">Vault · pending</span><div class="annot">openai/daybreak</div></td>
+                <td><span class="badge b-grey">K8s Secret</span><div class="annot">provider-credentials / OPENAI_DAYBREAK_API_KEY</div></td>
                 <td><span class="badge b-grn">Active</span><div class="annot">Verified 2h ago</div></td>
                 <td>1 rule<div class="annot">18 users · 2 direct overrides</div></td>
               </tr>
@@ -372,7 +372,7 @@
                 <td><strong>Anthropic</strong><div class="annot">API key</div></td>
                 <td><strong>workspace-b</strong><div class="annot">anthropic-workspace-b</div></td>
                 <td>Alternate Anthropic workspace</td>
-                <td><span class="badge b-org">Pending provisioning</span><div class="annot">anthropic/workspace-b</div></td>
+                <td><span class="badge b-org">K8s Secret · pending</span><div class="annot">provider-credentials / ANTHROPIC_WORKSPACE_B_API_KEY</div></td>
                 <td><span class="badge b-org">Pending</span><div class="annot">Demo alias</div></td>
                 <td>0 rules<div class="annot">available to rules</div></td>
               </tr>
@@ -388,7 +388,7 @@
                 <td><strong>Vertex / Gemini</strong><div class="annot">GCP ADC</div></td>
                 <td><strong>service-account-b</strong><div class="annot">service account</div></td>
                 <td>Alternate Vertex credential profile</td>
-                <td><span class="badge b-org">Pending provisioning</span><div class="annot">gcp/service-account-b</div></td>
+                <td><span class="badge b-org">K8s Secret · pending</span><div class="annot">provider-credentials / VERTEX_SA_B_JSON</div></td>
                 <td><span class="badge b-org">Pending</span><div class="annot">Demo profile</div></td>
                 <td>0 rules<div class="annot">available to rules</div></td>
               </tr>
@@ -404,7 +404,7 @@
                 <td><strong>Curvebender</strong><div class="annot">API key</div></td>
                 <td><strong>partner-x</strong><div class="annot">curvebender-partner-x</div></td>
                 <td>Alternate Curvebender key</td>
-                <td><span class="badge b-org">Pending provisioning</span><div class="annot">curvebender/partner-x</div></td>
+                <td><span class="badge b-org">K8s Secret · pending</span><div class="annot">provider-credentials / CB_PARTNER_X_API_KEY</div></td>
                 <td><span class="badge b-org">Pending</span><div class="annot">Demo alias</div></td>
                 <td>0 rules<div class="annot">available to rules</div></td>
               </tr>
@@ -444,7 +444,7 @@
                 <td>Default</td>
               </tr>
               <tr>
-                <td><strong>Vertex service-account-b</strong><div class="annot">gcp/service-account-b</div></td>
+                <td><strong>Vertex service-account-b</strong><div class="annot">provider-credentials / VERTEX_SA_B_JSON</div></td>
                 <td>No assignments</td>
                 <td><span class="badge b-grey">Unused</span><div class="annot">0 users</div></td>
                 <td>Default GCP ADC</td>
@@ -463,7 +463,7 @@
           </div>
 
           <div class="warn">
-            <strong>Vault decision:</strong> the Daybreak alias currently assumes Vault as the secret source. If Vault is not approved, the alias remains visible but the enforcement path is disabled until a Praxis release supports conditional Kubernetes/env secret selection.
+            <strong>Praxis change required:</strong> alias-aware credential injection is not in the current image. The design keeps keys in the Kubernetes Secret <code>provider-credentials</code>; the gateway needs the Praxis change that selects the alias from that Secret.
           </div>
         </div>
 
@@ -475,7 +475,7 @@
           </div>
           <div class="row">
             <div class="field"><label>Display name</label><input class="input" value="e.g. Research project"></div>
-            <div class="field"><label>Secret reference (ops-managed)</label><input class="input" value="e.g. openai/research"></div>
+            <div class="field"><label>Kubernetes Secret key (ops-managed)</label><input class="input" value="e.g. OPENAI_RESEARCH_API_KEY"></div>
           </div>
           <div class="row">
             <div class="field"><label>Rotation owner</label><input class="input" value="team or email"></div>
