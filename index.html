@@ -1,0 +1,542 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EnMaaS — Provider key entitlements mockup</title>
+<style>
+  :root{
+    --bg:#0a0d10; --c1:#12161d; --c2:#1a1f2a; --c3:#242b38; --bdr:#2a3242;
+    --t:#e4e8ee; --t2:#7a8aa0; --t3:#4e5a6d;
+    --blu:#4a9ef5; --grn:#3dcc6e; --org:#e8a830; --red:#e0524a; --pur:#a88cf8; --cyn:#3ad4c2;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--t);font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;font-size:13px;line-height:1.45}
+  .page{max-width:1440px;margin:0 auto;padding:22px}
+  .appbar{display:flex;align-items:center;gap:18px;flex-wrap:wrap;padding:12px 20px;background:rgba(20,24,32,.96);border:1px solid #2e3848;border-radius:10px;margin-bottom:18px}
+  .logo{font-size:15px;font-weight:800;letter-spacing:.2px;white-space:nowrap}
+  .logo .en{color:var(--grn)} .logo .ma{color:var(--blu)}
+  .nav{display:flex;gap:4px;flex-wrap:wrap}
+  .nav a{padding:6px 12px;border-radius:7px;color:#8090a8;text-decoration:none;font-size:12px;font-weight:600}
+  .nav a.on,.nav a:hover{color:var(--t);background:#22262c}
+  .spacer{flex:1}
+  .mock-pill{font-size:9px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--org);border:1px solid rgba(232,168,48,.35);background:rgba(232,168,48,.08);padding:4px 8px;border-radius:4px}
+  .crumbs{color:var(--t2);font-size:11px;margin:0 0 10px 2px}
+  .crumbs b{color:var(--t);font-weight:600}
+  .tabs{display:flex;gap:8px;margin:0 0 18px}
+  .tab{appearance:none;border:1px solid var(--bdr);background:var(--c1);color:var(--t2);padding:7px 12px;border-radius:7px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+  .tab.on{border-color:var(--blu);color:var(--t);background:rgba(74,158,245,.1)}
+  h1{font-size:20px;margin:0 0 4px;letter-spacing:-.2px}
+  h2{font-size:14px;margin:0 0 6px}
+  h3{font-size:12px;margin:0 0 4px}
+  p{margin:0 0 10px;color:var(--t2)}
+  .muted{color:var(--t2)} .dim{color:var(--t3)}
+  .screen{display:none} .screen.on{display:block}
+  .panel{background:var(--c1);border:1px solid var(--bdr);border-radius:12px;padding:18px}
+  .panel + .panel{margin-top:14px}
+  .layout{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:16px;align-items:start}
+  .stepper{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:18px}
+  .step{display:flex;align-items:center;gap:8px;padding:7px 10px;border:1px solid var(--bdr);border-radius:8px;background:var(--c1);color:var(--t2);font-size:11px;font-weight:700}
+  .step .num{width:18px;height:18px;border-radius:50%;display:grid;place-items:center;background:var(--c3);color:var(--t2);font-size:10px}
+  .step.done .num{background:rgba(61,204,110,.18);color:var(--grn)}
+  .step.on{border-color:var(--blu);color:var(--t);background:rgba(74,158,245,.09)}
+  .step.on .num{background:var(--blu);color:#08121d}
+  .field{margin:0 0 14px}
+  label{display:block;color:var(--t2);font-size:10px;font-weight:800;letter-spacing:.8px;text-transform:uppercase;margin-bottom:6px}
+  .input,.select{width:100%;background:#0d1117;border:1px solid var(--bdr);border-radius:7px;color:var(--t);padding:9px 10px;font:inherit;font-size:12px}
+  .row{display:flex;gap:10px;flex-wrap:wrap}
+  .row > *{flex:1;min-width:180px}
+  table{width:100%;border-collapse:collapse}
+  th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--bdr);vertical-align:top}
+  th{font-size:9px;letter-spacing:1.2px;text-transform:uppercase;color:var(--t3);font-weight:800}
+  tr:last-child td{border-bottom:0}
+  .badge{display:inline-flex;align-items:center;gap:5px;font-size:9px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;padding:3px 7px;border-radius:4px;white-space:nowrap}
+  .b-grn{background:rgba(61,204,110,.12);color:var(--grn)}
+  .b-blu{background:rgba(74,158,245,.12);color:var(--blu)}
+  .b-org{background:rgba(232,168,48,.12);color:var(--org)}
+  .b-red{background:rgba(224,82,74,.12);color:var(--red)}
+  .b-grey{background:rgba(122,138,160,.1);color:var(--t2)}
+  .b-pur{background:rgba(168,140,248,.12);color:var(--pur)}
+  .key-option{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--bdr);background:#0e131a;border-radius:9px;padding:12px;cursor:pointer}
+  .key-option.on{border-color:var(--grn);background:rgba(61,204,110,.05)}
+  .radio{width:15px;height:15px;border-radius:50%;border:2px solid var(--t3);margin-top:1px;flex:none}
+  .key-option.on .radio{border-color:var(--grn);box-shadow:inset 0 0 0 3px #0e131a, inset 0 0 0 8px var(--grn)}
+  .key-option strong{font-size:12px;display:block}
+  .key-option span{display:block;font-size:10px;color:var(--t2);margin-top:2px}
+  .provider-row{display:grid;grid-template-columns:170px 1fr;gap:16px;padding:14px 0;border-bottom:1px solid var(--bdr)}
+  .provider-row:last-child{border-bottom:0}
+  .provider-name{font-weight:800;font-size:12px}
+  .provider-sub{font-size:10px;color:var(--t2);margin-top:2px}
+  .provider-options{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .provider-options.one{grid-template-columns:1fr}
+  .provider-options.three{grid-template-columns:repeat(3,1fr)}
+  .note{border:1px solid rgba(74,158,245,.25);background:rgba(74,158,245,.06);border-radius:9px;padding:11px 12px;color:#bcd3ee;font-size:11px;margin:12px 0}
+  .warn{border:1px solid rgba(232,168,48,.28);background:rgba(232,168,48,.07);border-radius:9px;padding:11px 12px;color:#e8c98a;font-size:11px;margin:12px 0}
+  .danger{border:1px solid rgba(224,82,74,.28);background:rgba(224,82,74,.07);border-radius:9px;padding:11px 12px;color:#efb3ae;font-size:11px;margin:12px 0}
+  .side{background:var(--c1);border:1px solid var(--bdr);border-radius:12px;padding:16px}
+  .side h3{font-size:10px;letter-spacing:1.2px;text-transform:uppercase;color:var(--t3);margin:0 0 10px}
+  .side .item{padding:10px 0;border-bottom:1px solid var(--bdr)}
+  .side .item:last-child{border-bottom:0}
+  .side .k{font-size:10px;color:var(--t2);margin-bottom:3px}
+  .side .v{font-size:12px;font-weight:700}
+  .side .small{font-size:10px;color:var(--t2);margin-top:4px}
+  .btn{appearance:none;border:1px solid var(--bdr);background:#171c25;color:var(--t);border-radius:7px;padding:8px 12px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
+  .btn:hover{border-color:var(--blu)}
+  .btn.primary{background:var(--grn);border-color:var(--grn);color:#06110a}
+  .btn.ghost{background:transparent;color:var(--t2)}
+  .btn.small{padding:5px 8px;font-size:10px}
+  .actions{display:flex;gap:8px;justify-content:flex-end;margin-top:16px;padding-top:14px;border-top:1px solid var(--bdr)}
+  .stat-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:var(--c1);border:1px solid var(--bdr);border-radius:10px;padding:12px}
+  .stat .n{font-size:20px;font-weight:800;line-height:1}
+  .stat .l{font-size:9px;color:var(--t2);text-transform:uppercase;letter-spacing:1px;margin-top:5px}
+  .user-head{display:flex;gap:14px;align-items:center;margin-bottom:14px}
+  .avatar{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;background:linear-gradient(135deg,rgba(74,158,245,.25),rgba(61,204,110,.2));font-weight:800;color:var(--t);font-size:16px}
+  .pill-row{display:flex;gap:6px;flex-wrap:wrap;margin-top:5px}
+  .toggle{width:38px;height:21px;border-radius:999px;background:#2a3242;border:1px solid #3a4557;position:relative;display:inline-block;vertical-align:middle}
+  .toggle.on{background:rgba(61,204,110,.3);border-color:var(--grn)}
+  .toggle:after{content:"";position:absolute;top:2px;left:2px;width:15px;height:15px;border-radius:50%;background:#8b98aa;transition:.15s}
+  .toggle.on:after{left:19px;background:var(--grn)}
+  .toggle.disabled{opacity:.55;cursor:not-allowed}
+  .inline{display:inline-flex;align-items:center;gap:8px;font-size:11px;color:var(--t2)}
+  .divider{height:1px;background:var(--bdr);margin:16px 0}
+  .footer{color:var(--t3);font-size:10px;margin-top:18px;text-align:center}
+  .annot{font-size:10px;color:var(--t3);margin-top:4px}
+  .link{color:var(--blu);text-decoration:none;font-size:11px;font-weight:700}
+  .link:hover{text-decoration:underline}
+  @media (max-width:1000px){.layout{grid-template-columns:1fr}.provider-row{grid-template-columns:1fr}.stat-grid{grid-template-columns:1fr 1fr}}
+  @media print{body{background:#fff;color:#111}.appbar,.tabs,.btn{display:none}.panel,.side{border-color:#ddd;background:#fff}.screen{display:block!important}.layout{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="page">
+
+  <div class="appbar">
+    <div class="logo"><span class="en">En</span><span class="ma">MaaS</span></div>
+    <div class="nav">
+      <a href="#">Dashboard</a>
+      <a href="#" id="navRules" class="on">Model access</a>
+      <a href="#">Users</a>
+      <a href="#" id="navKeys">Provider keys</a>
+      <a href="#">Audit</a>
+    </div>
+    <div class="spacer"></div>
+    <span class="mock-pill">Mockup · draft</span>
+  </div>
+
+  <div class="tabs">
+    <button class="tab on" data-screen="rule">1 · Rule editor → Provider keys</button>
+    <button class="tab" data-screen="keys">2 · Admin → Provider keys</button>
+    <button class="tab" data-screen="user">3 · User → Provider key entitlements</button>
+  </div>
+
+  <!-- SCREEN 1: RULE EDITOR -->
+  <section class="screen on" id="screen-rule">
+    <div class="crumbs">Admin / <b>Model access</b> / Rules / Edit rule</div>
+    <div class="layout">
+      <div>
+        <div class="panel">
+          <h1>Edit rule: OpenAI Engineering</h1>
+          <p>Models, budgets, and provider keys are independent. A provider key choice never grants model access or budget.</p>
+
+          <div class="stepper">
+            <div class="step done"><span class="num">1</span> Basics</div>
+            <div class="step done"><span class="num">2</span> Models &amp; access</div>
+            <div class="step done"><span class="num">3</span> Budget</div>
+            <div class="step on"><span class="num">4</span> Provider keys</div>
+            <div class="step"><span class="num">5</span> Review</div>
+          </div>
+
+          <h2>Provider keys</h2>
+          <p>Choose which upstream key this rule uses for each provider. All providers are in scope; providers without a provisioned alternate use their default.</p>
+
+          <div class="provider-row">
+            <div>
+              <div class="provider-name">OpenAI</div>
+              <div class="provider-sub">API key · default + Daybreak</div>
+            </div>
+            <div>
+              <div class="provider-options">
+                <div class="key-option">
+                  <span class="radio"></span>
+                  <div><strong>Default</strong><span>openai-main · current production key</span></div>
+                </div>
+                <div class="key-option on">
+                  <span class="radio"></span>
+                  <div><strong>Daybreak <span class="badge b-grn" style="margin-left:4px">selected</span></strong><span>openai-daybreak · Daybreak-enabled project</span></div>
+                </div>
+              </div>
+              <div class="annot">Applies to OpenAI model calls and OpenAI Responses/Conversations paths.</div>
+            </div>
+          </div>
+
+          <div class="provider-row">
+            <div>
+              <div class="provider-name">Anthropic</div>
+              <div class="provider-sub">API key · default + workspace alias</div>
+            </div>
+            <div>
+              <div class="provider-options">
+                <div class="key-option on">
+                  <span class="radio"></span>
+                  <div><strong>Default</strong><span>anthropic-main · current production key</span></div>
+                </div>
+                <div class="key-option">
+                  <span class="radio"></span>
+                  <div><strong>Workspace B <span class="badge b-blu" style="margin-left:4px">available</span></strong><span>anthropic-workspace-b · provisioned demo alias</span></div>
+                </div>
+              </div>
+              <div class="annot">Alternate Anthropic keys are supported from day 0; this rule stays on the default.</div>
+            </div>
+          </div>
+
+          <div class="provider-row">
+            <div>
+              <div class="provider-name">Vertex / Gemini</div>
+              <div class="provider-sub">GCP ADC · credential profiles</div>
+            </div>
+            <div>
+              <div class="provider-options">
+                <div class="key-option on">
+                  <span class="radio"></span>
+                  <div><strong>Default GCP ADC</strong><span>current service account / workload identity</span></div>
+                </div>
+                <div class="key-option">
+                  <span class="radio"></span>
+                  <div><strong>Service account B <span class="badge b-blu" style="margin-left:4px">available</span></strong><span>provisioned credential profile</span></div>
+                </div>
+              </div>
+              <div class="annot">Vertex uses Google credentials, not an API key; alternate credential profiles use the same provider-key framework.</div>
+            </div>
+          </div>
+
+          <div class="provider-row">
+            <div>
+              <div class="provider-name">Curvebender / GLM</div>
+              <div class="provider-sub">API key · default + partner alias</div>
+            </div>
+            <div>
+              <div class="provider-options">
+                <div class="key-option on">
+                  <span class="radio"></span>
+                  <div><strong>Default</strong><span>curvebender-main · current production key</span></div>
+                </div>
+                <div class="key-option">
+                  <span class="radio"></span>
+                  <div><strong>Partner X <span class="badge b-blu" style="margin-left:4px">available</span></strong><span>curvebender-partner-x · provisioned demo alias</span></div>
+                </div>
+              </div>
+              <div class="annot">Alternate Curvebender keys are supported from day 0; this rule stays on the default.</div>
+            </div>
+          </div>
+
+          <div class="note">
+            <strong>Provider-scoped:</strong> Daybreak affects OpenAI requests only. Users in this rule still need OpenAI model access and remain subject to the rule budget. The same UI supports alternate keys for every provider.
+          </div>
+          <div class="warn">
+            <strong>Stored Responses/Conversations:</strong> changing the OpenAI project key can make existing <code>previous_response_id</code> or conversation threads unavailable. Warn users before switching projects.
+          </div>
+
+          <div class="actions">
+            <button class="btn ghost">Back</button>
+            <button class="btn">Save draft</button>
+            <button class="btn primary">Continue to review</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h3>Effective preview</h3>
+        <div class="item">
+          <div class="k">Rule</div>
+          <div class="v">OpenAI Engineering</div>
+          <div class="small">3 models · $2,500/mo · 8B tokens</div>
+        </div>
+        <div class="item">
+          <div class="k">OpenAI request</div>
+          <div class="v" style="color:var(--grn)">Daybreak key</div>
+          <div class="small">openai-daybreak</div>
+        </div>
+        <div class="item">
+          <div class="k">Anthropic request</div>
+          <div class="v">Default key</div>
+          <div class="small">anthropic-main</div>
+        </div>
+        <div class="item">
+          <div class="k">Gemini request</div>
+          <div class="v">GCP ADC</div>
+          <div class="small">No provider key alias</div>
+        </div>
+        <div class="divider"></div>
+        <div class="small">Key aliases are defined in <a class="link" href="#keys" data-go="keys">Admin → Provider keys</a>. Secret values are never shown here.</div>
+        <div class="annot" style="margin-top:10px">Storage source: Vault (pending decision) · detail page shows only reference/status.</div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- SCREEN 2: PROVIDER KEYS -->
+  <section class="screen" id="screen-keys">
+    <div class="crumbs">Admin / <b>Provider keys</b></div>
+    <div class="layout">
+      <div>
+        <div class="panel">
+          <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
+            <div style="flex:1;min-width:260px">
+              <h1>Provider keys</h1>
+              <p>Aliases available to rules and per-person overrides. The dashboard never displays or edits key material.</p>
+            </div>
+            <button class="btn">+ Add alias</button>
+          </div>
+
+          <div class="stat-grid">
+            <div class="stat"><div class="n">2</div><div class="l">OpenAI aliases</div></div>
+            <div class="stat"><div class="n">2</div><div class="l">Anthropic aliases</div></div>
+            <div class="stat"><div class="n">2</div><div class="l">Curvebender aliases</div></div>
+            <div class="stat"><div class="n">2</div><div class="l">Vertex profiles</div></div>
+          </div>
+
+          <table>
+            <thead>
+              <tr><th>Provider</th><th>Alias</th><th>Purpose</th><th>Secret reference</th><th>Status</th><th>Used by</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>OpenAI</strong><div class="annot">API key</div></td>
+                <td><strong>default</strong><div class="annot">openai-main</div></td>
+                <td>All OpenAI requests unless entitled</td>
+                <td><span class="badge b-grey">K8s Secret</span><div class="annot">provider-credentials / OPENAI_API_KEY</div></td>
+                <td><span class="badge b-grn">Active</span><div class="annot">Verified 2h ago</div></td>
+                <td>14 rules<div class="annot">1,240 users</div></td>
+              </tr>
+              <tr>
+                <td><strong>OpenAI</strong><div class="annot">API key</div></td>
+                <td><strong>daybreak</strong><div class="annot">openai-daybreak</div></td>
+                <td>Daybreak-enabled OpenAI project</td>
+                <td><span class="badge b-org">Vault · pending</span><div class="annot">openai/daybreak</div></td>
+                <td><span class="badge b-grn">Active</span><div class="annot">Verified 2h ago</div></td>
+                <td>1 rule<div class="annot">18 users · 2 direct overrides</div></td>
+              </tr>
+              <tr>
+                <td><strong>Anthropic</strong><div class="annot">API key</div></td>
+                <td><strong>default</strong><div class="annot">anthropic-main</div></td>
+                <td>All Anthropic requests</td>
+                <td><span class="badge b-grey">K8s Secret</span><div class="annot">provider-credentials / ANTHROPIC_API_KEY</div></td>
+                <td><span class="badge b-grn">Active</span><div class="annot">Verified 2h ago</div></td>
+                <td>All Anthropic traffic</td>
+              </tr>
+              <tr>
+                <td><strong>Anthropic</strong><div class="annot">API key</div></td>
+                <td><strong>workspace-b</strong><div class="annot">anthropic-workspace-b</div></td>
+                <td>Alternate Anthropic workspace</td>
+                <td><span class="badge b-org">Pending provisioning</span><div class="annot">anthropic/workspace-b</div></td>
+                <td><span class="badge b-org">Pending</span><div class="annot">Demo alias</div></td>
+                <td>0 rules<div class="annot">available to rules</div></td>
+              </tr>
+              <tr>
+                <td><strong>Vertex / Gemini</strong><div class="annot">GCP ADC</div></td>
+                <td><strong>gcp-adc</strong><div class="annot">service account</div></td>
+                <td>Gemini / Vertex requests</td>
+                <td><span class="badge b-blu">Workload identity</span><div class="annot">/etc/vertex-sa/sa-key.json</div></td>
+                <td><span class="badge b-grn">Active</span><div class="annot">Verified 2h ago</div></td>
+                <td>Gemini routes</td>
+              </tr>
+              <tr>
+                <td><strong>Vertex / Gemini</strong><div class="annot">GCP ADC</div></td>
+                <td><strong>service-account-b</strong><div class="annot">service account</div></td>
+                <td>Alternate Vertex credential profile</td>
+                <td><span class="badge b-org">Pending provisioning</span><div class="annot">gcp/service-account-b</div></td>
+                <td><span class="badge b-org">Pending</span><div class="annot">Demo profile</div></td>
+                <td>0 rules<div class="annot">available to rules</div></td>
+              </tr>
+              <tr>
+                <td><strong>Curvebender</strong><div class="annot">API key</div></td>
+                <td><strong>default</strong><div class="annot">curvebender-main</div></td>
+                <td>GLM / hosted free traffic</td>
+                <td><span class="badge b-grey">K8s Secret</span><div class="annot">provider-credentials / CB_LITELLM_API_KEY</div></td>
+                <td><span class="badge b-grn">Active</span><div class="annot">Verified 2h ago</div></td>
+                <td>GLM routes</td>
+              </tr>
+              <tr>
+                <td><strong>Curvebender</strong><div class="annot">API key</div></td>
+                <td><strong>partner-x</strong><div class="annot">curvebender-partner-x</div></td>
+                <td>Alternate Curvebender key</td>
+                <td><span class="badge b-org">Pending provisioning</span><div class="annot">curvebender/partner-x</div></td>
+                <td><span class="badge b-org">Pending</span><div class="annot">Demo alias</div></td>
+                <td>0 rules<div class="annot">available to rules</div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="note">
+            <strong>Secret ownership:</strong> this page manages aliases and visibility only. Adding a new alias creates the entitlement definition and an ops checklist; the actual secret is provisioned in the gateway secret store and is never entered here.
+          </div>
+
+          <div class="warn">
+            <strong>Vault decision:</strong> the Daybreak alias currently assumes Vault as the secret source. If Vault is not approved, the alias remains visible but the enforcement path is disabled until a Praxis release supports conditional Kubernetes/env secret selection.
+          </div>
+        </div>
+
+        <div class="panel">
+          <h2>Add alias — side panel (preview)</h2>
+          <div class="row">
+            <div class="field"><label>Provider</label><select class="select"><option>OpenAI</option><option>Anthropic</option><option>Vertex / Gemini</option><option>Curvebender</option></select></div>
+            <div class="field"><label>Alias name</label><input class="input" value="e.g. research"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Display name</label><input class="input" value="e.g. Research project"></div>
+            <div class="field"><label>Secret reference (ops-managed)</label><input class="input" value="e.g. openai/research"></div>
+          </div>
+          <div class="row">
+            <div class="field"><label>Rotation owner</label><input class="input" value="team or email"></div>
+            <div class="field"><label>Initial state</label><select class="select"><option>Pending provisioning</option><option>Active</option></select></div>
+          </div>
+          <div class="annot">No key material is accepted in the dashboard. Saving creates the alias definition and a provisioning task.</div>
+          <div class="actions" style="margin-top:10px"><button class="btn ghost">Cancel</button><button class="btn primary">Create alias</button></div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h3>Design notes</h3>
+        <div class="item"><div class="k">Why a separate page</div><div class="small">Keys are provider-level infrastructure, not a property of one rule. Many rules and users can reference the same alias.</div></div>
+        <div class="item"><div class="k">Why not per-group keys</div><div class="small">A group is eligibility; one key per alias avoids secret sprawl and repeated rotation.</div></div>
+        <div class="item"><div class="k">What is editable</div><div class="small">Alias metadata, display name, purpose, rotation owner, enabled state. Not secret bytes.</div></div>
+        <div class="item"><div class="k">Default is implicit</div><div class="small">Every provider has a default alias. A rule that selects nothing uses the default.</div></div>
+        <div class="item"><div class="k">Future</div><div class="small">More than one alternate alias per provider needs explicit precedence. The initial selection rule keeps one active alias per provider.</div></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- SCREEN 3: USER ENTITLEMENTS -->
+  <section class="screen" id="screen-user">
+    <div class="crumbs">Admin / <b>Users</b> / Alice Anderson</div>
+    <div class="layout">
+      <div>
+        <div class="panel">
+          <div class="user-head">
+            <div class="avatar">AA</div>
+            <div>
+              <h1 style="margin:0">Alice Anderson</h1>
+              <div class="pill-row">
+                <span class="badge b-blu">Active</span>
+                <span class="badge b-grey">Role: OpenAI Engineering</span>
+                <span class="badge b-grey">Login: alice@example.com</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="stepper" style="margin-bottom:14px">
+            <div class="step done"><span class="num">✓</span> Profile</div>
+            <div class="step done"><span class="num">✓</span> Access</div>
+            <div class="step done"><span class="num">✓</span> Budget</div>
+            <div class="step on"><span class="num">4</span> Provider keys</div>
+            <div class="step"><span class="num">5</span> Audit</div>
+          </div>
+
+          <h2>Provider key entitlements</h2>
+          <p>Entitlements are inherited from roles. A direct override can grant an entitlement to this person without changing the role.</p>
+
+          <table>
+            <thead>
+              <tr><th>Provider</th><th>Inherited from role</th><th>Direct override</th><th>Effective</th><th>Action</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>OpenAI</strong><div class="annot">API key</div></td>
+                <td><span class="badge b-pur">Daybreak</span><div class="annot">OpenAI Engineering</div></td>
+                <td class="muted">—</td>
+                <td><strong style="color:var(--grn)">Daybreak</strong><div class="annot">openai-daybreak</div></td>
+                <td><span class="inline"><span class="toggle on disabled"></span> Inherited</span></td>
+              </tr>
+              <tr>
+                <td><strong>Anthropic</strong><div class="annot">API key</div></td>
+                <td class="muted">Default</td>
+                <td class="muted">—</td>
+                <td><strong>Default</strong><div class="annot">anthropic-main</div></td>
+                <td><span class="inline"><span class="toggle"></span> <a class="link" href="#">Grant direct</a></span><div class="annot">Workspace B available</div></td>
+              </tr>
+              <tr>
+                <td><strong>Vertex / Gemini</strong><div class="annot">GCP ADC</div></td>
+                <td class="muted">Default GCP ADC</td>
+                <td class="muted">—</td>
+                <td><strong>Default GCP ADC</strong><div class="annot">current service account</div></td>
+                <td><span class="inline"><span class="toggle"></span> <a class="link" href="#">Grant direct</a></span><div class="annot">Service account B available</div></td>
+              </tr>
+              <tr>
+                <td><strong>Curvebender</strong><div class="annot">API key</div></td>
+                <td class="muted">Default</td>
+                <td class="muted">—</td>
+                <td><strong>Default</strong><div class="annot">curvebender-main</div></td>
+                <td><span class="inline"><span class="toggle"></span> <a class="link" href="#">Grant direct</a></span><div class="annot">Partner X available</div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="note">
+            <strong>Direct override example:</strong> if the role did not grant an entitlement, the toggle would create a per-person grant. If the role already grants it, the toggle is inherited and cannot be individually revoked; remove the role assignment or add a future deny override. Per-person overrides are provider-scoped and available for every provider with an alternate alias.
+          </div>
+
+          <div class="warn">
+            <strong>Before granting Daybreak:</strong> switching the OpenAI project key can break existing Responses/Conversations threads created under the other project. Ask the user to finish or export in-flight work first.
+          </div>
+
+          <div class="divider"></div>
+          <h2>Effective request preview</h2>
+          <table>
+            <thead><tr><th>Request</th><th>Model access</th><th>Budget</th><th>Provider key</th></tr></thead>
+            <tbody>
+              <tr><td>OpenAI · <code>gpt-5.4</code></td><td><span class="badge b-grn">Allowed</span></td><td>$412 / $2,500</td><td><strong style="color:var(--grn)">Daybreak</strong></td></tr>
+              <tr><td>Anthropic · <code>claude-sonnet-4-5</code></td><td><span class="badge b-grn">Allowed</span></td><td>Same role budget</td><td>Default</td></tr>
+              <tr><td>Gemini · <code>gemini-3.8-flash</code></td><td><span class="badge b-grn">Allowed</span></td><td>Same role budget</td><td>GCP ADC</td></tr>
+            </tbody>
+          </table>
+
+          <div class="actions">
+            <button class="btn ghost">Edit roles</button>
+            <button class="btn">View audit</button>
+            <button class="btn primary">Save changes</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h3>Why both role and person?</h3>
+        <div class="item"><div class="k">Role entitlement</div><div class="small">Scale: assign a group to a role, and everyone in the group inherits the provider key. Models and budget stay in the same rule.</div></div>
+        <div class="item"><div class="k">Per-person override</div><div class="small">Attribute-like cases: one person needs Daybreak without creating a special role or changing the group.</div></div>
+        <div class="item"><div class="k">What it does not do</div><div class="small">It does not grant OpenAI model access. It does not change the budget. It only selects the OpenAI project key.</div></div>
+        <div class="item"><div class="k">Audit</div><div class="small">Every grant/revoke records actor, source (role or direct), time, and request ID.</div></div>
+        <div class="item"><div class="k">Initial selection rule</div><div class="small">One active provider-key entitlement per provider per person. Multiple aliases per provider need a precedence model.</div></div>
+      </aside>
+    </div>
+  </section>
+
+  <div class="footer">Mockup only · values are illustrative · provider key material is never displayed in the dashboard</div>
+</div>
+
+<script>
+  const screens = { rule: 'screen-rule', keys: 'screen-keys', user: 'screen-user' };
+  const tabs = Array.from(document.querySelectorAll('.tab'));
+  const navRules = document.getElementById('navRules');
+  const navKeys = document.getElementById('navKeys');
+
+  function show(name){
+    const target = screens[name] ? name : 'rule';
+    Object.values(screens).forEach(id => document.getElementById(id).classList.remove('on'));
+    document.getElementById(screens[target]).classList.add('on');
+    tabs.forEach(t => t.classList.toggle('on', t.dataset.screen === target));
+    if (navRules && navKeys) {
+      navRules.classList.toggle('on', target !== 'keys');
+      navKeys.classList.toggle('on', target === 'keys');
+    }
+    if (history.replaceState) history.replaceState(null, '', '#' + target);
+  }
+
+  tabs.forEach(t => t.addEventListener('click', () => show(t.dataset.screen)));
+  document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); show(a.dataset.go); }));
+  if (navKeys) navKeys.addEventListener('click', (e) => { e.preventDefault(); show('keys'); });
+  if (navRules) navRules.addEventListener('click', (e) => { e.preventDefault(); show('rule'); });
+  window.addEventListener('hashchange', () => show(location.hash.replace('#','')));
+
+  show(location.hash.replace('#','') || 'rule');
+</script>
+</body>
+</html>
