@@ -115,9 +115,9 @@
     <div class="logo"><span class="en">En</span><span class="ma">MaaS</span></div>
     <div class="nav">
       <a href="#">Dashboard</a>
-      <a href="#" id="navRules" class="on">Model access</a>
+      <a href="#" id="navRules">Model access</a>
       <a href="#">Users</a>
-      <a href="#" id="navKeys">Provider keys</a>
+      <a href="#" id="navKeys" class="on">Provider keys</a>
       <a href="#">Audit</a>
     </div>
     <div class="spacer"></div>
@@ -125,8 +125,8 @@
   </div>
 
   <div class="tabs">
-    <button class="tab on" data-screen="rule">1 · Rule editor → Provider keys</button>
-    <button class="tab" data-screen="keys">2 · Admin → Provider keys</button>
+    <button class="tab on" data-screen="keys">1 · Admin → Provider keys</button>
+    <button class="tab" data-screen="rule">2 · Rule editor → Provider keys</button>
     <button class="tab" data-screen="user">3 · User → Provider key entitlements</button>
   </div>
 
@@ -547,7 +547,7 @@
   if (navRules) navRules.addEventListener('click', (e) => { e.preventDefault(); show('rule'); });
   window.addEventListener('hashchange', () => show(location.hash.replace('#','')));
 
-  show(location.hash.replace('#','') || 'rule');
+  show(location.hash.replace('#','') || 'keys');
 </script>
 </body>
 </html>

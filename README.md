@@ -2,21 +2,28 @@
 
 Open `index.html` in a browser. The three tabs are clickable and can be deep-linked:
 
-- `index.html#rule` — Model Access rule editor, new **Provider keys** step
 - `index.html#keys` — Admin → **Provider keys** catalog
+- `index.html#rule` — Model Access rule editor, new **Provider keys** step
 - `index.html#user` — Admin → User detail, **Provider key entitlements**
 
 Screenshots:
 
-- `rule-editor.png`
 - `provider-keys.png`
+- `rule-editor.png`
 - `user-entitlements.png`
 
 ## What the mockup is testing
 
-The original idea was a single “key” step in the rule wizard. The mockup turns that into a **per-provider key selection**, because a rule can contain models from more than one provider and the entitlement must not accidentally apply across providers.
+The order is deliberate: an admin first defines and provisions a provider key alias, then a rule uses it, then a per-person override can grant it.
 
-### Screen 1 — Rule editor → Provider keys
+### Screen 1 — Admin → Provider keys
+
+- A provider-level catalog, separate from rules.
+- Shows provider, alias, purpose, secret reference, status, and usage.
+- Never shows or accepts secret material.
+- “Add alias” creates the entitlement definition and an ops provisioning task; the secret is provisioned in the gateway secret store.
+
+### Screen 2 — Rule editor → Provider keys
 
 - New step after Models and Budget.
 - One row per provider:
@@ -28,13 +35,6 @@ The original idea was a single “key” step in the rule wizard. The mockup tur
 - A warning covers the Responses/Conversations project-switch caveat.
 - A side panel previews the effective key per provider.
 - The side panel shows the role assignment source: SSO group and individual users. It states that group assignment is a snapshot; new group members are not automatic.
-
-### Screen 2 — Admin → Provider keys
-
-- A provider-level catalog, separate from rules.
-- Shows provider, alias, purpose, secret reference, status, and usage.
-- Never shows or accepts secret material.
-- “Add alias” creates the entitlement definition and an ops provisioning task; the secret is provisioned in the gateway secret store.
 
 ### Screen 3 — User → Provider key entitlements
 
