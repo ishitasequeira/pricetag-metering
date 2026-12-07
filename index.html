@@ -132,19 +132,21 @@
 
   <!-- SCREEN 1: RULE EDITOR -->
   <section class="screen on" id="screen-rule">
-    <div class="crumbs">Admin / <b>Model access</b> / Rules / Edit rule</div>
+    <div class="crumbs">Admin / <b>Model access</b> / Create role</div>
     <div class="layout">
       <div>
         <div class="panel">
-          <h1>Edit rule: OpenAI Engineering</h1>
+          <h1>Create model-access role</h1>
           <p>Models, budgets, and provider keys are independent. A provider key choice never grants model access or budget.</p>
 
-          <div class="stepper">
-            <div class="step done"><span class="num">1</span> Basics</div>
-            <div class="step done"><span class="num">2</span> Models &amp; access</div>
-            <div class="step done"><span class="num">3</span> Budget</div>
-            <div class="step on"><span class="num">4</span> Provider keys</div>
-            <div class="step"><span class="num">5</span> Review</div>
+          <div style="margin-bottom:18px">
+            <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--t2);margin-bottom:4px">
+              <span>Step 6 of 7</span>
+              <span>86%</span>
+            </div>
+            <div style="height:6px;background:var(--c2);border-radius:999px;overflow:hidden">
+              <div style="height:100%;width:85.7%;background:var(--grn)"></div>
+            </div>
           </div>
 
           <h2>Provider keys</h2>
@@ -239,8 +241,8 @@
 
           <div class="actions">
             <button class="btn ghost">Back</button>
-            <button class="btn">Save draft</button>
-            <button class="btn primary">Continue to review</button>
+            <button class="btn ghost">Cancel</button>
+            <button class="btn primary">Next</button>
           </div>
         </div>
       </div>
@@ -250,7 +252,17 @@
         <div class="item">
           <div class="k">Rule</div>
           <div class="v">OpenAI Engineering</div>
-          <div class="small">3 models · $2,500/mo · 8B tokens</div>
+          <div class="small">Default role: No</div>
+        </div>
+        <div class="item">
+          <div class="k">Models / budget</div>
+          <div class="v">3 models</div>
+          <div class="small">$2,500/mo · 8B tokens</div>
+        </div>
+        <div class="item">
+          <div class="k">Assignments</div>
+          <div class="v">1 group · 2 individuals</div>
+          <div class="small">Step 4 · current members only</div>
         </div>
         <div class="item">
           <div class="k">Group → key</div>
@@ -279,6 +291,18 @@
           <div class="small">No provider key alias</div>
         </div>
         <div class="divider"></div>
+        <div class="item">
+          <div class="k">Wizard steps</div>
+          <div class="small" style="line-height:1.85">
+            1 Role name<br>
+            2 Default role<br>
+            3 Models<br>
+            4 Assign cost centers or groups<br>
+            5 Budget &amp; token limit<br>
+            <strong style="color:var(--grn)">6 Provider keys (new)</strong><br>
+            7 Review
+          </div>
+        </div>
         <div class="small">Key aliases are defined in <a class="link" href="#keys" data-go="keys">Admin → Provider keys</a>. Secret values are never shown here.</div>
         <div class="annot" style="margin-top:10px">Storage source: Vault (pending decision) · detail page shows only reference/status.</div>
       </aside>

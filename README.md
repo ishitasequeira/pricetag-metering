@@ -26,7 +26,17 @@ The order is deliberate: an admin first defines and provisions a provider key al
 
 ### Screen 2 — Rule editor → Provider keys
 
-- New step after Models and Budget.
+This mirrors the current six-step create-role wizard and inserts Provider keys as step 6, moving Review to step 7:
+
+1. Role name
+2. Default role
+3. Models
+4. Assign cost centers or groups
+5. Budget and token limit
+6. **Provider keys (new)**
+7. Review
+
+The mockup uses the existing modal title, progress bar, and Back / Cancel / Next actions rather than inventing a different stepper.
 - One row per provider:
   - OpenAI: default or Daybreak.
   - Anthropic: default or a provisioned alternate workspace key.
