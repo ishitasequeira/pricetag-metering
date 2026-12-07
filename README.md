@@ -27,6 +27,7 @@ The original idea was a single “key” step in the rule wizard. The mockup tur
 - The step explains that key selection does not grant model access or budget.
 - A warning covers the Responses/Conversations project-switch caveat.
 - A side panel previews the effective key per provider.
+- The side panel shows the role assignment source: SSO group and individual users. It states that group assignment is a snapshot; new group members are not automatic.
 
 ### Screen 2 — Admin → Provider keys
 
