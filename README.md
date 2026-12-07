@@ -20,6 +20,7 @@ The order is deliberate: an admin first defines and provisions a provider key al
 
 - A provider-level catalog, separate from rules.
 - Shows provider, alias, purpose, secret reference, status, and usage.
+- Includes an **Alias assignments — group → key** table, e.g. `openai-eng` SSO group → OpenAI Daybreak, and direct overrides → OpenAI Daybreak.
 - Never shows or accepts secret material.
 - “Add alias” creates the entitlement definition and an ops provisioning task; the secret is provisioned in the gateway secret store.
 
@@ -34,7 +35,7 @@ The order is deliberate: an admin first defines and provisions a provider key al
 - The step explains that key selection does not grant model access or budget.
 - A warning covers the Responses/Conversations project-switch caveat.
 - A side panel previews the effective key per provider.
-- The side panel shows the role assignment source: SSO group and individual users. It states that group assignment is a snapshot; new group members are not automatic.
+- The side panel shows the explicit mapping, e.g. `openai-eng` SSO group → OpenAI Daybreak and `alice, bob` → OpenAI Daybreak. It states that group assignment is a snapshot; new group members are not automatic.
 
 ### Screen 3 — User → Provider key entitlements
 

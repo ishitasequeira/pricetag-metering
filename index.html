@@ -253,13 +253,13 @@
           <div class="small">3 models · $2,500/mo · 8B tokens</div>
         </div>
         <div class="item">
-          <div class="k">Assigned to</div>
-          <div class="v">openai-eng · SSO group</div>
-          <div class="small">42 current members · snapshot at assignment time</div>
+          <div class="k">Group → key</div>
+          <div class="v" style="color:var(--grn)">openai-eng → OpenAI Daybreak</div>
+          <div class="small">via role OpenAI Engineering · 42 current members · snapshot at assignment time</div>
         </div>
         <div class="item">
-          <div class="k">Individuals</div>
-          <div class="v">alice, bob</div>
+          <div class="k">Individuals → key</div>
+          <div class="v" style="color:var(--grn)">alice, bob → OpenAI Daybreak</div>
           <div class="small">2 direct rule assignments</div>
         </div>
         <div class="annot" style="margin:0 0 8px">New group members are not assigned automatically; re-run group assignment or add individually.</div>
@@ -374,6 +374,53 @@
                 <td><span class="badge b-org">Pending provisioning</span><div class="annot">curvebender/partner-x</div></td>
                 <td><span class="badge b-org">Pending</span><div class="annot">Demo alias</div></td>
                 <td>0 rules<div class="annot">available to rules</div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="divider"></div>
+          <h2>Alias assignments — group → key</h2>
+          <p>How users currently reach each alias. Group assignment is a snapshot of current members; direct overrides are per person.</p>
+          <table>
+            <thead>
+              <tr><th>Provider key</th><th>Assigned via</th><th>Scope</th><th>Effective key</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>OpenAI Daybreak</strong><div class="annot">openai-daybreak</div></td>
+                <td>Role: OpenAI Engineering</td>
+                <td><span class="badge b-pur">SSO group</span> openai-eng<div class="annot">42 current members · snapshot</div></td>
+                <td><strong style="color:var(--grn)">Daybreak</strong></td>
+              </tr>
+              <tr>
+                <td><strong>OpenAI Daybreak</strong><div class="annot">openai-daybreak</div></td>
+                <td>Direct override</td>
+                <td><span class="badge b-blu">Individuals</span> alice, bob<div class="annot">2 users</div></td>
+                <td><strong style="color:var(--grn)">Daybreak</strong></td>
+              </tr>
+              <tr>
+                <td><strong>OpenAI default</strong><div class="annot">openai-main</div></td>
+                <td>Implicit default</td>
+                <td><span class="badge b-grey">All others</span><div class="annot">1,198 assigned users</div></td>
+                <td>Default</td>
+              </tr>
+              <tr>
+                <td><strong>Anthropic workspace-b</strong><div class="annot">anthropic-workspace-b</div></td>
+                <td>No assignments</td>
+                <td><span class="badge b-grey">Unused</span><div class="annot">0 users</div></td>
+                <td>Default</td>
+              </tr>
+              <tr>
+                <td><strong>Vertex service-account-b</strong><div class="annot">gcp/service-account-b</div></td>
+                <td>No assignments</td>
+                <td><span class="badge b-grey">Unused</span><div class="annot">0 users</div></td>
+                <td>Default GCP ADC</td>
+              </tr>
+              <tr>
+                <td><strong>Curvebender Partner X</strong><div class="annot">curvebender-partner-x</div></td>
+                <td>No assignments</td>
+                <td><span class="badge b-grey">Unused</span><div class="annot">0 users</div></td>
+                <td>Default</td>
               </tr>
             </tbody>
           </table>
