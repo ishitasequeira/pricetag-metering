@@ -4,12 +4,14 @@ Open `index.html` in a browser. The three tabs are clickable and can be deep-lin
 
 - `index.html#keys` — Admin → **Provider keys** catalog
 - `index.html#rule` — Model Access rule editor, new **Provider keys** step
+- `index.html#group` — Admin → Group detail, **group → role → provider key**
 - `index.html#user` — Admin → User detail, **Provider key entitlements**
 
 Screenshots:
 
 - `provider-keys.png`
 - `rule-editor.png`
+- `group-detail.png`
 - `user-entitlements.png`
 
 ## What the mockup is testing
@@ -47,7 +49,15 @@ The mockup uses the existing modal title, progress bar, and Back / Cancel / Next
 - A side panel previews the effective key per provider.
 - The side panel shows the explicit mapping, e.g. `openai-eng` SSO group → OpenAI Daybreak and `alice, bob` → OpenAI Daybreak. It states that group assignment is a snapshot; new group members are not automatic.
 
-### Screen 3 — User → Provider key entitlements
+### Screen 3 — Group → roles and provider keys
+
+- Shows the explicit chain: `openai-eng` SSO group → `OpenAI Engineering` role → OpenAI Daybreak.
+- Lists roles assigned to the group, the provider-key mapping for the group, and sample members.
+- Shows inherited keys and direct overrides per member.
+- Repeats the snapshot caveat: new group members are not automatically assigned.
+- “Why this screen” explains group → role and role → key as separate steps.
+
+### Screen 4 — User → Provider key entitlements
 
 - Shows inherited role entitlement and direct per-person override separately.
 - Effective key is shown per provider.

@@ -23,7 +23,14 @@
   .mock-pill{font-size:9px;font-weight:800;letter-spacing:1.2px;text-transform:uppercase;color:var(--org);border:1px solid rgba(232,168,48,.35);background:rgba(232,168,48,.08);padding:4px 8px;border-radius:4px}
   .crumbs{color:var(--t2);font-size:11px;margin:0 0 10px 2px}
   .crumbs b{color:var(--t);font-weight:600}
-  .tabs{display:flex;gap:8px;margin:0 0 18px}
+  .tabs{display:flex;gap:8px;margin:0 0 18px;flex-wrap:wrap}
+  .chain{display:grid;grid-template-columns:1fr auto 1fr auto 1fr;gap:10px;align-items:stretch;margin:14px 0 16px}
+  .chain-card{background:#0e131a;border:1px solid var(--bdr);border-radius:9px;padding:12px}
+  .chain-card .k{font-size:9px;letter-spacing:1px;text-transform:uppercase;color:var(--t3);font-weight:800;margin-bottom:4px}
+  .chain-card .v{font-size:13px;font-weight:800}
+  .chain-card .small{font-size:10px;color:var(--t2);margin-top:4px}
+  .chain-arrow{display:grid;place-items:center;color:var(--t3);font-size:20px;font-weight:300}
+  @media (max-width:900px){.chain{grid-template-columns:1fr}.chain-arrow{display:none}}
   .tab{appearance:none;border:1px solid var(--bdr);background:var(--c1);color:var(--t2);padding:7px 12px;border-radius:7px;font:inherit;font-size:11px;font-weight:700;cursor:pointer}
   .tab.on{border-color:var(--blu);color:var(--t);background:rgba(74,158,245,.1)}
   h1{font-size:20px;margin:0 0 4px;letter-spacing:-.2px}
@@ -116,7 +123,8 @@
     <div class="nav">
       <a href="#">Dashboard</a>
       <a href="#" id="navRules">Model access</a>
-      <a href="#">Users</a>
+      <a href="#" id="navGroups">Groups</a>
+      <a href="#" id="navUsers">Users</a>
       <a href="#" id="navKeys" class="on">Provider keys</a>
       <a href="#">Audit</a>
     </div>
@@ -127,7 +135,8 @@
   <div class="tabs">
     <button class="tab on" data-screen="keys">1 · Admin → Provider keys</button>
     <button class="tab" data-screen="rule">2 · Rule editor → Provider keys</button>
-    <button class="tab" data-screen="user">3 · User → Provider key entitlements</button>
+    <button class="tab" data-screen="group">3 · Group → roles &amp; provider keys</button>
+    <button class="tab" data-screen="user">4 · User → Provider key entitlements</button>
   </div>
 
   <!-- SCREEN 1: RULE EDITOR -->
@@ -488,7 +497,111 @@
     </div>
   </section>
 
-  <!-- SCREEN 3: USER ENTITLEMENTS -->
+  <!-- SCREEN 3: GROUP DETAIL -->
+  <section class="screen" id="screen-group">
+    <div class="crumbs">Admin / <b>Groups</b> / openai-eng</div>
+    <div class="layout">
+      <div>
+        <div class="panel">
+          <div style="display:flex;align-items:flex-start;gap:14px;flex-wrap:wrap">
+            <div style="flex:1;min-width:260px">
+              <h1>openai-eng</h1>
+              <p>SSO group · 42 current members · assignment is a snapshot of current membership</p>
+            </div>
+            <span class="badge b-pur">SSO group</span>
+          </div>
+
+          <div class="chain">
+            <div class="chain-card">
+              <div class="k">Group</div>
+              <div class="v">openai-eng</div>
+              <div class="small">42 current members</div>
+            </div>
+            <div class="chain-arrow">→</div>
+            <div class="chain-card">
+              <div class="k">Role</div>
+              <div class="v">OpenAI Engineering</div>
+              <div class="small">models + budget + provider keys</div>
+            </div>
+            <div class="chain-arrow">→</div>
+            <div class="chain-card">
+              <div class="k">OpenAI key</div>
+              <div class="v" style="color:var(--grn)">Daybreak</div>
+              <div class="small">openai-daybreak</div>
+            </div>
+          </div>
+
+          <div class="note">
+            <strong>Group → role → key:</strong> members of <code>openai-eng</code> inherit the OpenAI Engineering role. That role selects OpenAI Daybreak; Anthropic, Vertex, and Curvebender keep their default credentials unless their own aliases are assigned.
+          </div>
+
+          <h2>Roles assigned to this group</h2>
+          <table>
+            <thead>
+              <tr><th>Role</th><th>Models</th><th>Budget &amp; limits</th><th>Provider keys</th><th>Members</th><th>Assignment</th></tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>OpenAI Engineering</strong></td>
+                <td>3 models</td>
+                <td>$2,500/mo · 8B tokens</td>
+                <td>
+                  <span class="badge b-grn">OpenAI Daybreak</span>
+                  <div class="annot">Anthropic, Vertex, Curvebender: defaults</div>
+                </td>
+                <td>42</td>
+                <td>SSO group snapshot<div class="annot">assigned 2026-12-07 by admin</div></td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="divider"></div>
+          <h2>Provider key mapping for this group</h2>
+          <table>
+            <thead><tr><th>Provider</th><th>Effective key</th><th>How</th></tr></thead>
+            <tbody>
+              <tr><td><strong>OpenAI</strong><div class="annot">API key</div></td><td><strong style="color:var(--grn)">Daybreak</strong><div class="annot">openai-daybreak</div></td><td>From role OpenAI Engineering</td></tr>
+              <tr><td><strong>Anthropic</strong><div class="annot">API key</div></td><td>Default<div class="annot">anthropic-main</div></td><td>No entitlement in this role</td></tr>
+              <tr><td><strong>Vertex / Gemini</strong><div class="annot">GCP ADC</div></td><td>Default GCP ADC<div class="annot">current service account</div></td><td>Provider credential profile</td></tr>
+              <tr><td><strong>Curvebender</strong><div class="annot">API key</div></td><td>Default<div class="annot">curvebender-main</div></td><td>No entitlement in this role</td></tr>
+            </tbody>
+          </table>
+
+          <div class="divider"></div>
+          <h2>Members</h2>
+          <table>
+            <thead><tr><th>Member</th><th>OpenAI key</th><th>Direct override</th><th>Source</th></tr></thead>
+            <tbody>
+              <tr><td><strong>Alice Anderson</strong><div class="annot">alice@example.com</div></td><td><strong style="color:var(--grn)">Daybreak</strong></td><td class="muted">—</td><td>Inherited from group → role</td></tr>
+              <tr><td><strong>Bob Chen</strong><div class="annot">bob@example.com</div></td><td><strong style="color:var(--grn)">Daybreak</strong></td><td class="muted">—</td><td>Inherited from group → role</td></tr>
+              <tr><td><strong>Carol Díaz</strong><div class="annot">carol@example.com</div></td><td><strong style="color:var(--grn)">Daybreak</strong></td><td class="badge b-blu">Daybreak</td><td>Direct override (also in group)</td></tr>
+            </tbody>
+          </table>
+
+          <div class="warn">
+            <strong>Snapshot, not live membership:</strong> a new member joining <code>openai-eng</code> later is not automatically assigned the role or its Daybreak key. Re-run the group assignment or add the person individually.
+          </div>
+
+          <div class="actions">
+            <button class="btn ghost">View audit</button>
+            <button class="btn">Re-run group assignment</button>
+            <button class="btn">Add individual</button>
+          </div>
+        </div>
+      </div>
+
+      <aside class="side">
+        <h3>Why this screen</h3>
+        <div class="item"><div class="k">Group → role</div><div class="small">The group is an assignment source. It does not own models, budgets, or keys.</div></div>
+        <div class="item"><div class="k">Role → key</div><div class="small">Provider keys live on the role. Every member assigned through the group inherits the role's provider-key selection.</div></div>
+        <div class="item"><div class="k">Direct overrides</div><div class="small">A person can have a direct entitlement in addition to the inherited role. The user view explains inherited vs direct.</div></div>
+        <div class="item"><div class="k">Snapshot caveat</div><div class="small">Current members only. New joiners need re-assignment or an individual grant.</div></div>
+        <div class="item"><div class="k">No key material</div><div class="small">This view shows aliases and assignments, never secret values.</div></div>
+      </aside>
+    </div>
+  </section>
+
+  <!-- SCREEN 4: USER ENTITLEMENTS -->
   <section class="screen" id="screen-user">
     <div class="crumbs">Admin / <b>Users</b> / Alice Anderson</div>
     <div class="layout">
@@ -595,19 +708,23 @@
 </div>
 
 <script>
-  const screens = { rule: 'screen-rule', keys: 'screen-keys', user: 'screen-user' };
+  const screens = { rule: 'screen-rule', keys: 'screen-keys', group: 'screen-group', user: 'screen-user' };
   const tabs = Array.from(document.querySelectorAll('.tab'));
   const navRules = document.getElementById('navRules');
   const navKeys = document.getElementById('navKeys');
+  const navGroups = document.getElementById('navGroups');
+  const navUsers = document.getElementById('navUsers');
 
   function show(name){
-    const target = screens[name] ? name : 'rule';
+    const target = screens[name] ? name : 'keys';
     Object.values(screens).forEach(id => document.getElementById(id).classList.remove('on'));
     document.getElementById(screens[target]).classList.add('on');
     tabs.forEach(t => t.classList.toggle('on', t.dataset.screen === target));
-    if (navRules && navKeys) {
-      navRules.classList.toggle('on', target !== 'keys');
+    if (navRules && navKeys && navGroups && navUsers) {
+      navRules.classList.toggle('on', target === 'rule');
       navKeys.classList.toggle('on', target === 'keys');
+      navGroups.classList.toggle('on', target === 'group');
+      navUsers.classList.toggle('on', target === 'user');
     }
     if (history.replaceState) history.replaceState(null, '', '#' + target);
   }
@@ -616,6 +733,8 @@
   document.querySelectorAll('[data-go]').forEach(a => a.addEventListener('click', (e) => { e.preventDefault(); show(a.dataset.go); }));
   if (navKeys) navKeys.addEventListener('click', (e) => { e.preventDefault(); show('keys'); });
   if (navRules) navRules.addEventListener('click', (e) => { e.preventDefault(); show('rule'); });
+  if (navGroups) navGroups.addEventListener('click', (e) => { e.preventDefault(); show('group'); });
+  if (navUsers) navUsers.addEventListener('click', (e) => { e.preventDefault(); show('user'); });
   window.addEventListener('hashchange', () => show(location.hash.replace('#','')));
 
   show(location.hash.replace('#','') || 'keys');
