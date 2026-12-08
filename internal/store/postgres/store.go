@@ -109,6 +109,20 @@ func (s *PGStore) UpdateRate(ctx context.Context, tenantID, id string, rate *api
 }
 
 func (s *PGStore) DeleteRate(ctx context.Context, tenantID, id string) error {
+	// A policy referencing this rate would fail policy resolution at ingest
+	// (FindPoliciesWithRates errors on an unresolved rate), turning every
+	// matching CloudEvent into a 500. Refuse the delete instead.
+	var referenced bool
+	if err := s.db.QueryRowContext(ctx,
+		`SELECT EXISTS (
+		   SELECT 1 FROM budget_policies
+		   WHERE tenant_id = $1 AND (rate_ref = $2 OR overage->>'rate_ref' = $2)
+		 )`, tenantID, id).Scan(&referenced); err != nil {
+		return err
+	}
+	if referenced {
+		return store.ErrInUse
+	}
 	_, err := s.db.ExecContext(ctx,
 		`DELETE FROM rates WHERE tenant_id = $1 AND id = $2`, tenantID, id)
 	return err
@@ -387,6 +401,21 @@ func (s *PGStore) DeleteBudget(ctx context.Context, tenantID, id string, callbac
 		return err
 	}
 	defer tx.Rollback()
+
+	// A dangling policy would keep matching at ingest and recreate the
+	// balance key this delete removes, on a budget that renewal never sees
+	// again (it lists the budgets table) — a balance that can only go
+	// negative and a flag that never lifts. Refuse while referenced.
+	var referenced bool
+	if err := tx.QueryRowContext(ctx,
+		`SELECT EXISTS (
+		   SELECT 1 FROM budget_policies WHERE tenant_id = $1 AND budget_ref = $2
+		 )`, tenantID, id).Scan(&referenced); err != nil {
+		return err
+	}
+	if referenced {
+		return store.ErrInUse
+	}
 
 	_, err = tx.ExecContext(ctx,
 		`DELETE FROM budgets WHERE tenant_id = $1 AND id = $2`, tenantID, id)
