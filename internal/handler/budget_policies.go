@@ -81,13 +81,19 @@ func (h *BudgetPoliciesHandler) Update(c *gin.Context) {
 		return
 	}
 	// The old subjects/budget may no longer apply: recompute the flags they
-	// derived, clearing the keys the update orphaned. A failure here leaves
-	// stale flags until the next renewal reconcile, so surface it.
-	if err := h.recomputeAfterPolicyChange(c.Request.Context(), tenantID,
-		[]string{previous.Spec.BudgetRef, policy.BudgetRef}, droppedSubjects(previous.Spec.Subjects, policy.Subjects)); err != nil {
-		c.JSON(http.StatusInternalServerError, api.NewError(api.ErrCannotUpdateBudgetPolicy,
-			"budget policy updated but admission flags could not be recomputed: "+err.Error()))
-		return
+	// derived, clearing the keys the update orphaned. A budget_ref change
+	// needs the same repair even when the subjects are unchanged — the flags
+	// written from the old budget's balance no longer describe this policy.
+	// A failure here leaves stale flags until the next renewal reconcile, so
+	// surface it.
+	dropped := droppedSubjects(previous.Spec.Subjects, policy.Subjects)
+	if len(dropped) > 0 || previous.Spec.BudgetRef != policy.BudgetRef {
+		if err := h.recomputeAfterPolicyChange(c.Request.Context(), tenantID,
+			[]string{previous.Spec.BudgetRef, policy.BudgetRef}, dropped); err != nil {
+			c.JSON(http.StatusInternalServerError, api.NewError(api.ErrCannotUpdateBudgetPolicy,
+				"budget policy updated but admission flags could not be recomputed: "+err.Error()))
+			return
+		}
 	}
 	c.JSON(http.StatusOK, res)
 }
@@ -211,7 +217,7 @@ func (h *BudgetPoliciesHandler) Delete(c *gin.Context) {
 func (h *BudgetPoliciesHandler) recomputeAfterPolicyChange(
 	ctx context.Context, tenantID string, budgetRefs []string, dropSubjects []api.Subject,
 ) error {
-	if h.kvStore == nil || len(dropSubjects) == 0 {
+	if h.kvStore == nil || (len(budgetRefs) == 0 && len(dropSubjects) == 0) {
 		return nil
 	}
 	seen := make(map[string]bool, len(budgetRefs))

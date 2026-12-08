@@ -197,6 +197,55 @@ func deletePolicy(t *testing.T, ps *policyStore, kv store.KeyStore, id string) i
 	return rec.Code
 }
 
+// Moving a policy to a different budget with the same subjects must still
+// recompute: the flags written from the old budget's balance no longer
+// describe the policy, even though no subject was dropped.
+func TestUpdatePolicyBudgetRefChangeRecomputesFlags(t *testing.T) {
+	subject := subj(api.SubjectKindUser, "alice")
+	resource := map[string]string{"model": "m1"}
+	key := admission.BuildAdmissionKey("acme-corp", subject, resource)
+	kv := &budgetKV{keys: map[string]string{
+		key: "deny",
+		// The new budget's balance is positive, so the recompute must lift
+		// the deny the old (exhausted) budget wrote.
+		admission.BuildBalanceKey("acme-corp", "b2"): "100",
+	}}
+	ps := &policyStore{
+		policy: &api.BudgetPolicyResource{
+			Metadata: api.Metadata{ID: "p1"},
+			Spec:     api.BudgetPolicy{BudgetRef: "b1", RateRef: "r1", Subjects: []api.Subject{subject}},
+		},
+		targets: []api.ChargeTarget{{Identity: api.Identity{User: "alice"}, Resource: resource}},
+		applicable: []api.PolicyWithRates{{
+			Policy: api.BudgetPolicyResource{
+				Spec: api.BudgetPolicy{BudgetRef: "b2", Subjects: []api.Subject{subject}},
+			},
+			Items: []api.RateItem{{Resource: resource, Costs: map[string]int64{"input_tokens": 1}}},
+		}},
+	}
+
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	h := NewBudgetPoliciesHandler(ps, kv)
+	router.PUT("/policies/:id", RequireTenant(), h.Update)
+	body, err := json.Marshal(api.BudgetPolicy{BudgetRef: "b2", RateRef: "r1", Subjects: []api.Subject{subject}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/policies/p1", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Tenant", "acme-corp")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want %d: %s", rec.Code, http.StatusOK, rec.Body.String())
+	}
+	if got := kv.keys[key]; got != "allow" {
+		t.Fatalf("admission flag after the budget_ref change = %q, want allow", got)
+	}
+}
+
 // Deleting the last policy for a subject must clear the admission key it
 // produced: absent means "no budget applies", while a leftover deny would
 // enforce a policy that no longer exists, forever.
