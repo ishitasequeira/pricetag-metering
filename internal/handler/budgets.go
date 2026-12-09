@@ -36,7 +36,7 @@ func (h *BudgetsHandler) List(c *gin.Context) {
 func (h *BudgetsHandler) Get(c *gin.Context) {
 	budget, err := h.store.GetBudget(c.Request.Context(), getTenantID(c), c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, api.NewError(api.ErrCannotGetBudget, "budget not found"))
+		respondStoreError(c, err, api.ErrCannotGetBudget, "budget not found", "failed to get budget")
 		return
 	}
 	c.JSON(http.StatusOK, budget)
@@ -91,7 +91,7 @@ func (h *BudgetsHandler) Update(c *gin.Context) {
 			return balance.Rebuild(c.Request.Context(), h.store, h.kvStore, *res)
 		})
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, api.NewError(api.ErrCannotUpdateBudget, "failed to update budget"))
+		respondStoreError(c, err, api.ErrCannotUpdateBudget, "budget not found", "failed to update budget")
 		return
 	}
 

@@ -33,7 +33,7 @@ func (h *BudgetPoliciesHandler) List(c *gin.Context) {
 func (h *BudgetPoliciesHandler) Get(c *gin.Context) {
 	policy, err := h.store.GetBudgetPolicy(c.Request.Context(), getTenantID(c), c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, api.NewError(api.ErrCannotGetBudgetPolicy, "budget policy not found"))
+		respondStoreError(c, err, api.ErrCannotGetBudgetPolicy, "budget policy not found", "failed to get budget policy")
 		return
 	}
 	c.JSON(http.StatusOK, policy)
@@ -68,7 +68,7 @@ func (h *BudgetPoliciesHandler) Update(c *gin.Context) {
 	id := c.Param("id")
 	previous, err := h.store.GetBudgetPolicy(c.Request.Context(), tenantID, id)
 	if err != nil {
-		c.JSON(http.StatusNotFound, api.NewError(api.ErrCannotGetBudgetPolicy, "budget policy not found"))
+		respondStoreError(c, err, api.ErrCannotGetBudgetPolicy, "budget policy not found", "failed to get budget policy")
 		return
 	}
 	if err := h.validate(c.Request.Context(), tenantID, id, &policy); err != nil {
@@ -77,7 +77,7 @@ func (h *BudgetPoliciesHandler) Update(c *gin.Context) {
 	}
 	res, err := h.store.UpdateBudgetPolicy(c.Request.Context(), tenantID, id, &policy, getActor(c))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, api.NewError(api.ErrCannotUpdateBudgetPolicy, "failed to update budget policy"))
+		respondStoreError(c, err, api.ErrCannotUpdateBudgetPolicy, "budget policy not found", "failed to update budget policy")
 		return
 	}
 	// The old subjects/budget may no longer apply: recompute the flags they
@@ -190,7 +190,7 @@ func (h *BudgetPoliciesHandler) Delete(c *gin.Context) {
 	id := c.Param("id")
 	policy, err := h.store.GetBudgetPolicy(c.Request.Context(), tenantID, id)
 	if err != nil {
-		c.JSON(http.StatusNotFound, api.NewError(api.ErrCannotGetBudgetPolicy, "budget policy not found"))
+		respondStoreError(c, err, api.ErrCannotGetBudgetPolicy, "budget policy not found", "failed to get budget policy")
 		return
 	}
 	if err := h.store.DeleteBudgetPolicy(c.Request.Context(), tenantID, id); err != nil {

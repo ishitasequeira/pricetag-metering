@@ -3,7 +3,9 @@ package handler
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +28,9 @@ type policyStore struct {
 	targets    []store.ChargeTarget
 	deleted    bool
 	applicable []store.PolicyWithRates
+
+	getPolicyErr    error
+	updatePolicyErr error
 }
 
 func (s *policyStore) GetBudget(ctx context.Context, tenantID, id string) (*api.BudgetResource, error) {
@@ -41,6 +46,9 @@ func (s *policyStore) FindPoliciesForBudget(ctx context.Context, tenantID, budge
 }
 
 func (s *policyStore) GetBudgetPolicy(ctx context.Context, tenantID, id string) (*api.BudgetPolicyResource, error) {
+	if s.getPolicyErr != nil {
+		return nil, s.getPolicyErr
+	}
 	if s.policy == nil {
 		return &api.BudgetPolicyResource{Metadata: api.Metadata{ID: id}}, nil
 	}
@@ -66,6 +74,9 @@ func (s *policyStore) CreateBudgetPolicy(ctx context.Context, tenantID string, p
 }
 
 func (s *policyStore) UpdateBudgetPolicy(ctx context.Context, tenantID, id string, policy *api.BudgetPolicy, actor string) (*api.BudgetPolicyResource, error) {
+	if s.updatePolicyErr != nil {
+		return nil, s.updatePolicyErr
+	}
 	return &api.BudgetPolicyResource{Metadata: api.Metadata{ID: id, UpdatedBy: actor}, Spec: *policy}, nil
 }
 
@@ -303,5 +314,58 @@ func TestDeletePolicyKeepsFlagAnotherPolicyProduces(t *testing.T) {
 	}
 	if got := kv.keys[key]; got != "allow" {
 		t.Fatalf("key produced by the surviving policy = %q, want allow", got)
+	}
+}
+
+func TestBudgetPolicyGet_MapsStoreErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{"missing row is 404", sql.ErrNoRows, http.StatusNotFound},
+		{"store failure is 500", errors.New("connection reset"), http.StatusInternalServerError},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			gin.SetMode(gin.TestMode)
+			router := gin.New()
+			router.GET("/policies/:id", RequireTenant(), NewBudgetPoliciesHandler(&policyStore{getPolicyErr: tc.err}, nil).Get)
+			req := httptest.NewRequest(http.MethodGet, "/policies/p1", nil)
+			req.Header.Set("X-Tenant", "acme-corp")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
+
+func TestBudgetPolicyUpdate_MapsStoreErrors(t *testing.T) {
+	update := api.BudgetPolicy{BudgetRef: "b1", RateRef: "r1", Subjects: []api.Subject{subj(api.SubjectKindUser, "alice")}}
+	cases := []struct {
+		name string
+		ps   *policyStore
+		want int
+	}{
+		{"pre-read missing row is 404", &policyStore{getPolicyErr: sql.ErrNoRows}, http.StatusNotFound},
+		{"pre-read failure is 500", &policyStore{getPolicyErr: errors.New("connection reset")}, http.StatusInternalServerError},
+		{"write failure is 500", &policyStore{updatePolicyErr: errors.New("deadlock detected")}, http.StatusInternalServerError},
+		{"success", &policyStore{}, http.StatusOK},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if code := submitPolicy(t, tc.ps, http.MethodPut, "/policies/p1", update); code != tc.want {
+				t.Fatalf("status = %d, want %d", code, tc.want)
+			}
+		})
+	}
+}
+
+func TestBudgetPolicyDelete_PreReadMissingRowIs404(t *testing.T) {
+	ps := &policyStore{getPolicyErr: sql.ErrNoRows}
+	if code := deletePolicy(t, ps, nil, "missing"); code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", code, http.StatusNotFound)
 	}
 }

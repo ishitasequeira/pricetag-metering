@@ -32,7 +32,7 @@ func (h *RatesHandler) List(c *gin.Context) {
 func (h *RatesHandler) Get(c *gin.Context) {
 	rate, err := h.store.GetRate(c.Request.Context(), getTenantID(c), c.Param("id"))
 	if err != nil {
-		c.JSON(http.StatusNotFound, api.NewError(api.ErrCannotGetRate, "rate not found"))
+		respondStoreError(c, err, api.ErrCannotGetRate, "rate not found", "failed to get rate")
 		return
 	}
 	c.JSON(http.StatusOK, rate)
@@ -76,7 +76,7 @@ func (h *RatesHandler) Update(c *gin.Context) {
 	}
 	res, err := h.store.UpdateRate(c.Request.Context(), getTenantID(c), c.Param("id"), &rate, getActor(c))
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, api.NewError(api.ErrCannotUpdateRate, "failed to update rate"))
+		respondStoreError(c, err, api.ErrCannotUpdateRate, "rate not found", "failed to update rate")
 		return
 	}
 	c.JSON(http.StatusOK, res)
