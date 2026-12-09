@@ -23,9 +23,9 @@ type policyStore struct {
 	byBudget   map[string][]api.BudgetPolicyResource
 	nextID     int
 	policy     *api.BudgetPolicyResource
-	targets    []api.ChargeTarget
+	targets    []store.ChargeTarget
 	deleted    bool
-	applicable []api.PolicyWithRates
+	applicable []store.PolicyWithRates
 }
 
 func (s *policyStore) GetBudget(ctx context.Context, tenantID, id string) (*api.BudgetResource, error) {
@@ -52,11 +52,11 @@ func (s *policyStore) DeleteBudgetPolicy(ctx context.Context, tenantID, id strin
 	return nil
 }
 
-func (s *policyStore) ListChargeTargets(ctx context.Context, tenantID, budgetID string) ([]api.ChargeTarget, error) {
+func (s *policyStore) ListChargeTargets(ctx context.Context, tenantID, budgetID string) ([]store.ChargeTarget, error) {
 	return s.targets, nil
 }
 
-func (s *policyStore) FindPoliciesWithRates(ctx context.Context, tenantID string, identity api.Identity) ([]api.PolicyWithRates, error) {
+func (s *policyStore) FindPoliciesWithRates(ctx context.Context, tenantID string, identity api.Identity) ([]store.PolicyWithRates, error) {
 	return s.applicable, nil
 }
 
@@ -215,8 +215,8 @@ func TestUpdatePolicyBudgetRefChangeRecomputesFlags(t *testing.T) {
 			Metadata: api.Metadata{ID: "p1"},
 			Spec:     api.BudgetPolicy{BudgetRef: "b1", RateRef: "r1", Subjects: []api.Subject{subject}},
 		},
-		targets: []api.ChargeTarget{{Identity: api.Identity{User: "alice"}, Resource: resource}},
-		applicable: []api.PolicyWithRates{{
+		targets: []store.ChargeTarget{{Identity: api.Identity{User: "alice"}, Resource: resource}},
+		applicable: []store.PolicyWithRates{{
 			Policy: api.BudgetPolicyResource{
 				Spec: api.BudgetPolicy{BudgetRef: "b2", Subjects: []api.Subject{subject}},
 			},
@@ -259,7 +259,7 @@ func TestDeletePolicyClearsOrphanedAdmissionFlag(t *testing.T) {
 			Metadata: api.Metadata{ID: "p1"},
 			Spec:     api.BudgetPolicy{BudgetRef: "b1", Subjects: []api.Subject{subject}},
 		},
-		targets: []api.ChargeTarget{{Identity: api.Identity{User: "alice"}, Resource: resource}},
+		targets: []store.ChargeTarget{{Identity: api.Identity{User: "alice"}, Resource: resource}},
 	}
 
 	if code := deletePolicy(t, ps, kv, "p1"); code != http.StatusNoContent {
@@ -289,8 +289,8 @@ func TestDeletePolicyKeepsFlagAnotherPolicyProduces(t *testing.T) {
 			Metadata: api.Metadata{ID: "p1"},
 			Spec:     api.BudgetPolicy{BudgetRef: "b1", Subjects: []api.Subject{subject}},
 		},
-		targets: []api.ChargeTarget{{Identity: api.Identity{User: "alice"}, Resource: resource}},
-		applicable: []api.PolicyWithRates{{
+		targets: []store.ChargeTarget{{Identity: api.Identity{User: "alice"}, Resource: resource}},
+		applicable: []store.PolicyWithRates{{
 			Policy: api.BudgetPolicyResource{
 				Spec: api.BudgetPolicy{BudgetRef: "b2", Subjects: []api.Subject{subject}},
 			},

@@ -28,7 +28,7 @@ import (
 // redelivery.
 type fakeStore struct {
 	store.Store
-	policies          []api.PolicyWithRates
+	policies          []store.PolicyWithRates
 	chargeInserted    []bool
 	insertChargeCalls int
 
@@ -58,7 +58,7 @@ func (s *fakeStore) SumBudgetCharges(_ context.Context, _, _ string, _, _ time.T
 	return s.currentSpent, nil
 }
 
-func (s *fakeStore) FindPoliciesWithRates(ctx context.Context, tenantID string, identity api.Identity) ([]api.PolicyWithRates, error) {
+func (s *fakeStore) FindPoliciesWithRates(ctx context.Context, tenantID string, identity api.Identity) ([]store.PolicyWithRates, error) {
 	return s.policies, nil
 }
 
@@ -79,8 +79,8 @@ func (s *fakeStore) SettleUsage(ctx context.Context, record *store.UsageRecord, 
 
 // paired joins a policy with its rate's items, the way
 // FindPoliciesWithRates delivers them in one query.
-func paired(policy api.BudgetPolicyResource, items []api.RateItem) api.PolicyWithRates {
-	return api.PolicyWithRates{Policy: policy, Items: items}
+func paired(policy api.BudgetPolicyResource, items []api.RateItem) store.PolicyWithRates {
+	return store.PolicyWithRates{Policy: policy, Items: items}
 }
 
 // fakeKV tracks the one balance counter the overlapping-policy scenario
@@ -171,7 +171,7 @@ func TestIngestOverlappingPoliciesShareBudget(t *testing.T) {
 	groupKey := admission.BuildAdmissionKey("acme-corp", api.Subject{Kind: api.SubjectKindGroup, Name: "team"}, resource)
 
 	fs := &fakeStore{
-		policies: []api.PolicyWithRates{
+		policies: []store.PolicyWithRates{
 			paired(api.BudgetPolicyResource{Spec: api.BudgetPolicy{
 				BudgetRef: "shared-budget",
 				RateRef:   "r-user",
@@ -217,7 +217,7 @@ func TestIngestOverlappingPoliciesShareBudget(t *testing.T) {
 func TestIngestRedeliveryWritesNoFlags(t *testing.T) {
 	resource := map[string]string{"model": "m1"}
 	fs := &fakeStore{
-		policies: []api.PolicyWithRates{
+		policies: []store.PolicyWithRates{
 			paired(api.BudgetPolicyResource{Spec: api.BudgetPolicy{
 				BudgetRef: "shared-budget",
 				RateRef:   "r-user",
@@ -246,7 +246,7 @@ func TestIngestRedeliveryWritesNoFlags(t *testing.T) {
 func overlappingFixture(userCost, groupCost int64) (*fakeStore, *fakeKV) {
 	resource := map[string]string{"model": "m1"}
 	fs := &fakeStore{
-		policies: []api.PolicyWithRates{
+		policies: []store.PolicyWithRates{
 			paired(api.BudgetPolicyResource{Spec: api.BudgetPolicy{
 				BudgetRef: "shared-budget",
 				RateRef:   "r-user",
