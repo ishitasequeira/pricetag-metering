@@ -84,7 +84,7 @@ This mockup is the top-down UI companion to the design in:
 
 It assumes the design decisions in issue #174:
 
-- metering owns the entitlement and returns the key alias on the existing callout (`main:default` when there is no entitlement, otherwise `premium:<alias>`);
+- metering owns the entitlement and returns the key alias on the existing callout (`main:default` when there is no entitlement, otherwise `ratelimit:<alias>`);
 - one key per provider/alias, shared by everyone entitled, in a credential ring per provider chain so a class-name lookup can never reach another provider's key;
 - role entitlements plus per-person overrides;
 - provider-scoped entitlements;
