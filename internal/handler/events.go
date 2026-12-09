@@ -2,6 +2,7 @@ package handler
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"log"
@@ -12,6 +13,7 @@ import (
 	"github.com/opendatahub-io/ai-metering-service/internal/accounting"
 	"github.com/opendatahub-io/ai-metering-service/internal/admission"
 	"github.com/opendatahub-io/ai-metering-service/internal/api"
+	"github.com/opendatahub-io/ai-metering-service/internal/balance"
 	"github.com/opendatahub-io/ai-metering-service/internal/metrics"
 	"github.com/opendatahub-io/ai-metering-service/internal/store"
 )
@@ -254,10 +256,9 @@ func (h *EventsHandler) decrementBalances(ctx context.Context, tenantID, eventID
 		}
 		decremented[ref] = true
 
-		balanceKey := admission.BuildBalanceKey(tenantID, ref)
-		remaining, err := h.kvStore.DecrKey(ctx, tenantID, balanceKey, s.costs[ref])
+		remaining, err := h.applyCharge(ctx, tenantID, ref, s.costs[ref])
 		if err != nil {
-			return fmt.Errorf("decrement balance for budget %s: %w", ref, err)
+			return err
 		}
 		s.balances[ref] = remaining
 		metrics.SetBudgetBalance(tenantID, ref, remaining)
@@ -266,6 +267,45 @@ func (h *EventsHandler) decrementBalances(ctx context.Context, tenantID, eventID
 		}
 	}
 	return nil
+}
+
+// applyCharge decrements a budget's balance counter, rebuilding it from the
+// ledger first when Redis has lost it. A DECRBY on a missing key would create
+// the counter at -cost: a negative balance that reads as overage, and a flag
+// fold that denies traffic, until the next reconcile repairs it. The rebuild
+// already includes this event's charge — settlement runs before the counter
+// update — so the decrement is skipped in that case.
+//
+// The extra read costs one round trip per charged budget on the ingest path.
+// It buys correctness after a Redis flush; a DECRATOMIC script could fold it
+// back into one call if ingest throughput ever makes that matter.
+func (h *EventsHandler) applyCharge(ctx context.Context, tenantID, budgetRef string, cost int64) (int64, error) {
+	balanceKey := admission.BuildBalanceKey(tenantID, budgetRef)
+	if _, err := h.kvStore.GetKey(ctx, tenantID, balanceKey); err != nil {
+		if !errors.Is(err, store.ErrKeyNotFound) {
+			return 0, fmt.Errorf("read balance for budget %s: %w", budgetRef, err)
+		}
+		// Redis has no counter for this budget — lost to a flush or failover.
+		budget, err := h.store.GetBudget(ctx, tenantID, budgetRef)
+		if errors.Is(err, sql.ErrNoRows) {
+			// A policy outliving its budget: nothing to charge, the same skip
+			// the flag recompute path takes.
+			return 0, nil
+		}
+		if err != nil {
+			return 0, fmt.Errorf("get budget %s: %w", budgetRef, err)
+		}
+		rebuilt, err := balance.RebuildBalance(ctx, h.store, h.kvStore, *budget)
+		if err != nil {
+			return 0, fmt.Errorf("rebuild balance for budget %s: %w", budgetRef, err)
+		}
+		return rebuilt, nil
+	}
+	remaining, err := h.kvStore.DecrKey(ctx, tenantID, balanceKey, cost)
+	if err != nil {
+		return 0, fmt.Errorf("decrement balance for budget %s: %w", budgetRef, err)
+	}
+	return remaining, nil
 }
 
 // observeCost records the event's token-cost and spend metrics (RHAIRFE

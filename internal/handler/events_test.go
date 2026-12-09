@@ -3,11 +3,13 @@ package handler
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
 	"log"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -29,6 +31,31 @@ type fakeStore struct {
 	policies          []api.PolicyWithRates
 	chargeInserted    []bool
 	insertChargeCalls int
+
+	// Balance-rebuild inputs: the budget row and the ledger spend for the
+	// current period. getBudgetErr makes the row (and the policy) disappear.
+	budget        *api.BudgetResource
+	budgetPolicys []api.BudgetPolicyResource
+	currentSpent  int64
+	getBudgetErr  error
+}
+
+func (s *fakeStore) GetBudget(_ context.Context, _, id string) (*api.BudgetResource, error) {
+	if s.getBudgetErr != nil {
+		return nil, s.getBudgetErr
+	}
+	if s.budget == nil {
+		return &api.BudgetResource{Metadata: api.Metadata{ID: id, TenantID: "acme-corp"}}, nil
+	}
+	return s.budget, nil
+}
+
+func (s *fakeStore) FindPoliciesForBudget(_ context.Context, _, _ string) ([]api.BudgetPolicyResource, error) {
+	return s.budgetPolicys, nil
+}
+
+func (s *fakeStore) SumBudgetCharges(_ context.Context, _, _ string, _, _ time.Time) (int64, error) {
+	return s.currentSpent, nil
 }
 
 func (s *fakeStore) FindPoliciesWithRates(ctx context.Context, tenantID string, identity api.Identity) ([]api.PolicyWithRates, error) {
@@ -63,6 +90,8 @@ type fakeKV struct {
 	balance   int64
 	decrCalls int
 	set       map[string]string
+	// missing simulates a flushed Redis: the balance counter is absent.
+	missing bool
 }
 
 func newFakeKV(balance int64) *fakeKV {
@@ -78,6 +107,9 @@ func (k *fakeKV) DecrKey(ctx context.Context, tenantID, key string, value int64)
 func (k *fakeKV) GetKey(ctx context.Context, tenantID, key string) (string, error) {
 	if v, ok := k.set[key]; ok {
 		return v, nil
+	}
+	if !k.missing && strings.Contains(key, ":balance:") {
+		return strconv.FormatInt(k.balance, 10), nil
 	}
 	return "", store.ErrKeyNotFound
 }
@@ -255,5 +287,68 @@ func TestIngestWarnsOnAmbiguousPricing(t *testing.T) {
 	}
 	if strings.Contains(buf.String(), "ambiguous pricing") {
 		t.Errorf("unexpected ambiguous-pricing warning for equal costs:\n%s", buf.String())
+	}
+}
+
+// After a Redis flush the balance counter is gone. A DECRBY would recreate it
+// at -cost — a negative balance that reads as overage and denies traffic until
+// the next reconcile. The first charge must re-derive the counter from the
+// ledger instead, and must not decrement: the ledger already contains the
+// charge that was just settled.
+func TestIngestRebuildsMissingBalance(t *testing.T) {
+	resource := map[string]string{"model": "m1"}
+	fs := &fakeStore{
+		policies: []api.PolicyWithRates{
+			paired(api.BudgetPolicyResource{Spec: api.BudgetPolicy{
+				BudgetRef: "shared-budget",
+				RateRef:   "r-user",
+				Subjects:  []api.Subject{{Kind: api.SubjectKindUser, Name: "alice"}},
+			}}, []api.RateItem{{Resource: resource, Costs: map[string]int64{"input_tokens": 2}}}),
+		},
+		chargeInserted: []bool{true},
+		budget: &api.BudgetResource{
+			Metadata: api.Metadata{ID: "shared-budget", TenantID: "acme-corp"},
+			Spec: api.Budget{
+				Limit:          limit100,
+				PeriodStart:    time.Now().UTC().AddDate(0, 0, -1),
+				PeriodDuration: "P1M",
+				RenewalType:    api.RenewalDrain,
+			},
+		},
+		// The settled charge is already in the ledger: 20 BU spent this period.
+		currentSpent: 20,
+	}
+	kv := newFakeKV(0)
+	kv.missing = true
+
+	if code := ingestEvent(t, fs, kv, usageEvent()); code != http.StatusNoContent {
+		t.Fatalf("status = %d, want %d", code, http.StatusNoContent)
+	}
+	if kv.decrCalls != 0 {
+		t.Errorf("DecrKey calls = %d, want 0 (the rebuild already includes this charge)", kv.decrCalls)
+	}
+	if got, want := kv.set[admission.BuildBalanceKey("acme-corp", "shared-budget")], "80"; got != want {
+		t.Errorf("rebuilt balance = %q, want %q (limit 100 - ledger 20)", got, want)
+	}
+}
+
+const limit100 = int64(100)
+
+// A policy outliving its budget has no counter to repair and nothing to
+// charge: the same skip the flag-recompute path takes.
+func TestApplyChargeSkipsBudgetThatNoLongerExists(t *testing.T) {
+	h := NewEventsHandler(&fakeStore{getBudgetErr: sql.ErrNoRows}, newFakeKV(0))
+	kv := h.kvStore.(*fakeKV)
+	kv.missing = true
+
+	remaining, err := h.applyCharge(context.Background(), "acme-corp", "gone-budget", 10)
+	if err != nil {
+		t.Fatalf("applyCharge: %v", err)
+	}
+	if remaining != 0 {
+		t.Errorf("remaining = %d, want 0", remaining)
+	}
+	if kv.decrCalls != 0 {
+		t.Errorf("DecrKey calls = %d, want 0", kv.decrCalls)
 	}
 }
