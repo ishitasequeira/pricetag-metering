@@ -132,7 +132,7 @@ func writeFlagStates(ctx context.Context, kv store.KeyStore, tenantID string, st
 // that never clears. A key another still-matching policy produces is kept.
 func RecomputeTargets(
 	ctx context.Context, s store.Store, kv store.KeyStore, tenantID string,
-	targets []api.ChargeTarget, dropSubjects []api.Subject,
+	targets []store.ChargeTarget, dropSubjects []api.Subject,
 ) error {
 	for _, target := range targets {
 		states, err := resolveFlagStates(ctx, s, kv, tenantID, target.Identity, target.Resource)
