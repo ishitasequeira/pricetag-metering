@@ -1,0 +1,48 @@
+name: Go and Rust tests
+
+on:
+  pull_request:
+    branches:
+      - v2
+  push:
+    branches:
+      - v2
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v5
+
+      - uses: actions/setup-go@40f158bb2dd952ae1b521c4f8ebcbf097586b0de # v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@43995c345c98f5cf4ad7daded0af327868ce7026 # stable
+        with:
+          toolchain: 1.96.0
+          components: clippy, rust-analyzer
+
+      - name: Check Go formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "gofmt required for:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Go vet
+        run: go vet ./...
+
+      - name: Go unit tests
+        run: make test
+
+      - name: Rust unit tests
+        run: make test-rust
