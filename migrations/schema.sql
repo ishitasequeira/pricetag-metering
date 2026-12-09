@@ -33,6 +33,8 @@ CREATE TABLE budgets (
     -- The unindexed scan would be fine at this scale (one sweep per
     -- interval over a small table), but the index keeps the sweep O(due).
     next_renewal_at TIMESTAMPTZ NOT NULL,
+    created_by      TEXT NOT NULL DEFAULT '',
+    updated_by      TEXT NOT NULL DEFAULT '',
     created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     updated_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (tenant_id, name)
