@@ -298,7 +298,7 @@ func TestIngestWarnsOnAmbiguousPricing(t *testing.T) {
 func TestIngestRebuildsMissingBalance(t *testing.T) {
 	resource := map[string]string{"model": "m1"}
 	fs := &fakeStore{
-		policies: []api.PolicyWithRates{
+		policies: []store.PolicyWithRates{
 			paired(api.BudgetPolicyResource{Spec: api.BudgetPolicy{
 				BudgetRef: "shared-budget",
 				RateRef:   "r-user",
