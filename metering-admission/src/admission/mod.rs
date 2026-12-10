@@ -4,6 +4,7 @@ mod redis;
 mod utils;
 
 pub use client::{AdmissionClient, AdmissionResult};
+pub use keys::{build_admission_keys, AdmissionKeys};
 pub use redis::RedisKVStore;
 
 use async_trait::async_trait;

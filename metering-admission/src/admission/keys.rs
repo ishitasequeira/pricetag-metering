@@ -28,10 +28,25 @@ impl AdmissionKeys {
     }
 }
 
-fn qualify_group_name(name: &str, organization: Option<&str>) -> String {
-    match organization {
-        Some(org) if !org.is_empty() && !name.contains('/') => format!("{org}/{name}"),
-        _ => name.to_string(),
+/// escape_key_segment percent-encodes the two characters with meaning in a
+/// group key segment — the "/" separating organization from name, and "%"
+/// itself. A group name may legally contain "/" (Keycloak full-path groups),
+/// so escaping keeps a literal "research/eng" group distinct from the "eng"
+/// group of organization "research".
+fn escape_key_segment(segment: &str) -> String {
+    if !segment.contains(['%', '/']) {
+        return segment.to_string();
+    }
+    segment.replace('%', "%25").replace('/', "%2F")
+}
+
+/// identity_group_segment builds the key segment for a group carried by the
+/// identity. The whole group name is one component, escaped, optionally
+/// prefixed with the organization. A "/" inside the name is never a separator.
+fn identity_group_segment(organization: Option<&str>, group: &str) -> String {
+    match organization.filter(|org| !org.is_empty()) {
+        Some(org) => format!("{}/{}", escape_key_segment(org), escape_key_segment(group)),
+        None => escape_key_segment(group),
     }
 }
 
@@ -39,8 +54,9 @@ fn qualify_group_name(name: &str, organization: Option<&str>) -> String {
 /// pair. One key per subject plus one tenant key (always present). Key shape:
 /// `ai-metering:{tenant}:admit:{kind}:{id}:{resource_hash}`.
 ///
-/// Group subjects are automatically qualified with the organization subject's
-/// id (if present) so callers don't need to pre-qualify.
+/// Group subjects are qualified with the organization subject's id (if
+/// present) and escaped so literal slashes in group names cannot collide
+/// with the org/name separator.
 pub fn build_admission_keys(tenant_id: &str, identity: &Identity, resource: &Resource) -> AdmissionKeys {
     let hash = resource_hash(resource);
 
@@ -54,7 +70,7 @@ pub fn build_admission_keys(tenant_id: &str, identity: &Identity, resource: &Res
         .filter(|s| !s.id.is_empty())
         .map(|s| {
             let id = if s.kind == "group" {
-                qualify_group_name(&s.id, org)
+                identity_group_segment(org, &s.id)
             } else {
                 s.id.clone()
             };
@@ -160,22 +176,6 @@ mod tests {
     }
 
     #[test]
-    fn build_admission_keys_already_qualified_group_unchanged() {
-        let id = Identity {
-            tenant: "acme-corp".to_string(),
-            subjects: vec![
-                subject("group", "research/engineering"),
-                subject("organization", "research"),
-            ],
-        };
-        let res = resource(&[("model", "m1")]);
-        let hash = resource_hash(&res);
-        let keys = build_admission_keys("acme-corp", &id, &res);
-
-        assert!(keys.all()[0] == format!("ai-metering:acme-corp:admit:group:research/engineering:{hash}"));
-    }
-
-    #[test]
     fn build_admission_keys_skips_empty_id() {
         let id = Identity {
             tenant: "acme-corp".to_string(),
@@ -221,5 +221,68 @@ mod tests {
                 format!("ai-metering:acme-corp:admit:tenant:acme-corp:{hash}"),
             ]
         );
+    }
+
+    // A group name containing "/" is escaped, so it cannot alias with the
+    // qualified "eng" group of organization "research".
+    #[test]
+    fn build_admission_keys_escapes_literal_slash_in_group_name() {
+        let plain = Identity {
+            tenant: "acme-corp".to_string(),
+            subjects: vec![
+                subject("user", "alice"),
+                subject("group", "research/eng"),
+            ],
+        };
+        let qualified = Identity {
+            tenant: "acme-corp".to_string(),
+            subjects: vec![
+                subject("user", "alice"),
+                subject("group", "eng"),
+                subject("organization", "research"),
+            ],
+        };
+        let res = resource(&[("model", "m1")]);
+        let hash = resource_hash(&res);
+
+        let plain_keys = build_admission_keys("acme-corp", &plain, &res);
+        let qualified_keys = build_admission_keys("acme-corp", &qualified, &res);
+
+        // Plain: "/" in name is escaped → %2F
+        assert!(plain_keys.all().iter().any(|k|
+            *k == format!("ai-metering:acme-corp:admit:group:research%2Feng:{hash}")
+        ));
+        // Qualified: "/" is the org/name separator
+        assert!(qualified_keys.all().iter().any(|k|
+            *k == format!("ai-metering:acme-corp:admit:group:research/eng:{hash}")
+        ));
+
+        // The two must differ
+        let plain_group: Vec<_> = plain_keys.all().iter().filter(|k| k.contains(":group:")).collect();
+        let qual_group: Vec<_> = qualified_keys.all().iter().filter(|k| k.contains(":group:")).collect();
+        assert_ne!(plain_group, qual_group);
+    }
+
+    // Without an organization the group segment is the plain (escaped) name.
+    #[test]
+    fn build_admission_keys_group_without_organization() {
+        let id = Identity {
+            tenant: "acme-corp".to_string(),
+            subjects: vec![subject("group", "engineering")],
+        };
+        let res = resource(&[("model", "m1")]);
+        let hash = resource_hash(&res);
+        let keys = build_admission_keys("acme-corp", &id, &res);
+
+        assert!(keys.all().iter().any(|k|
+            *k == format!("ai-metering:acme-corp:admit:group:engineering:{hash}")
+        ));
+    }
+
+    // A "%" in a group name is escaped to "%25" so it cannot collide with
+    // the percent-encoding of "/".
+    #[test]
+    fn escape_key_segment_is_injective() {
+        assert_ne!(escape_key_segment("a/b"), escape_key_segment("a%2Fb"));
     }
 }
