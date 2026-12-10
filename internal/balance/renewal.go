@@ -249,10 +249,18 @@ func (r *Renewer) reconcileBudget(ctx context.Context, budget api.BudgetResource
 // refills, reconcile passes, lazy rebuilds, budget updates — so they all
 // produce the same value and cannot fight each other.
 func Rebuild(ctx context.Context, s store.Store, kv store.KeyStore, budget api.BudgetResource) error {
-	if _, err := rebuildBalance(ctx, s, kv, budget); err != nil {
+	if _, err := RebuildBalance(ctx, s, kv, budget); err != nil {
 		return err
 	}
 	return recomputeFlags(ctx, s, kv, budget.Metadata.TenantID, budget.Metadata.ID)
+}
+
+// RebuildBalance derives a budget's current balance from the ledger and writes
+// it back to Redis, without recomputing flags. The ingest path uses it when a
+// charge finds no balance counter: the flags for that event are published
+// immediately after, so repairing the counter is all that is owed here.
+func RebuildBalance(ctx context.Context, s store.Store, kv store.KeyStore, budget api.BudgetResource) (int64, error) {
+	return rebuildBalance(ctx, s, kv, budget)
 }
 
 // rebuildBalance derives a budget's current balance from the ledger and
