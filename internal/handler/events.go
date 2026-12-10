@@ -279,6 +279,16 @@ func (h *EventsHandler) decrementBalances(ctx context.Context, tenantID, eventID
 // The extra read costs one round trip per charged budget on the ingest path.
 // It buys correctness after a Redis flush; a DECRATOMIC script could fold it
 // back into one call if ingest throughput ever makes that matter.
+//
+// Known race, accepted: two events for the same budget settling concurrently
+// while the key is missing can double-apply a charge. If A's rebuild runs
+// after B settled, A's ledger sum already includes B's cost and A writes the
+// key; B's read then finds the key present and decrements its own cost a
+// second time, leaving the counter low (a false overage/deny) until the next
+// reconcile recomputes it. The reverse interleaving leaves a stale SET. Both
+// windows are bounded by the reconcile interval — the same bound renewal and
+// reconcile already accept — and serialising them would mean a lock on the
+// ingest hot path, which is not worth it for a post-flush-only case.
 func (h *EventsHandler) applyCharge(ctx context.Context, tenantID, budgetRef string, cost int64) (int64, error) {
 	balanceKey := admission.BuildBalanceKey(tenantID, budgetRef)
 	if _, err := h.kvStore.GetKey(ctx, tenantID, balanceKey); err != nil {

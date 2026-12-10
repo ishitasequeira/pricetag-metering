@@ -34,10 +34,11 @@ type fakeStore struct {
 
 	// Balance-rebuild inputs: the budget row and the ledger spend for the
 	// current period. getBudgetErr makes the row (and the policy) disappear.
-	budget        *api.BudgetResource
-	budgetPolicys []api.BudgetPolicyResource
-	currentSpent  int64
-	getBudgetErr  error
+	budget         *api.BudgetResource
+	budgetPolicies []api.BudgetPolicyResource
+	currentSpent   int64
+	spent          func(from, to time.Time) int64
+	getBudgetErr   error
 }
 
 func (s *fakeStore) GetBudget(_ context.Context, _, id string) (*api.BudgetResource, error) {
@@ -51,10 +52,17 @@ func (s *fakeStore) GetBudget(_ context.Context, _, id string) (*api.BudgetResou
 }
 
 func (s *fakeStore) FindPoliciesForBudget(_ context.Context, _, _ string) ([]api.BudgetPolicyResource, error) {
-	return s.budgetPolicys, nil
+	return s.budgetPolicies, nil
 }
 
-func (s *fakeStore) SumBudgetCharges(_ context.Context, _, _ string, _, _ time.Time) (int64, error) {
+// spent lets a test vary the ledger sum by window. Without it every window
+// returns currentSpent, which is only sound for a budget still in its first
+// period (the prev-period query is never made): a rollover test must set this
+// or the carry arithmetic would silently use the current-period figure.
+func (s *fakeStore) SumBudgetCharges(_ context.Context, _, _ string, from, to time.Time) (int64, error) {
+	if s.spent != nil {
+		return s.spent(from, to), nil
+	}
 	return s.currentSpent, nil
 }
 
