@@ -26,8 +26,8 @@ Product E2E should verify their boundary without repeating controller unit tests
 
 | Level | Contract | Current evidence | Remaining work |
 | --- | --- | --- | --- |
-| Unit | Rate matching, BU arithmetic, policy resolution, period renewal, and admission flag computation | `internal/accounting/accounting_test.go`, `internal/balance/renewal_test.go`, `internal/period/period_test.go` | Add event-time rate selection and arithmetic overflow cases when the rate-history contract is settled. `renewal_test.go` already exercises several `flags.go` paths (folding, rebuild, and write-only-if-changed); add focused tests for uncovered stale-flag and error paths. |
-| Functional | Event validation, budget and rate management, usage queries, and utilization | `internal/handler/events_test.go`, `internal/handler/rates_test.go`, `internal/handler/budget_policies_test.go`, `e2e-tests/mgmt_test.go`, `e2e-tests/usage_test.go` | Add direct handler tests for budget CRUD, limit-change flag re-derivation, utilization calculations, and `QueryMe` tenant/identity scoping. There are no `internal/handler/budgets_test.go` or `usage_test.go` files today; the E2E tests are not substitutes for focused handler cases. |
+| Unit | Rate matching, BU arithmetic, policy resolution, period renewal, and admission flag computation | `internal/accounting/accounting_test.go`, `internal/balance/renewal_test.go`, `internal/balance/flags_test.go`, `internal/period/period_test.go` | Add event-time rate selection and arithmetic overflow cases when the rate-history contract is settled. The focused flag tests cover stale-key deletion and storage failures; renewal tests cover folding and rebuild. |
+| Functional | Event validation, budget and rate management, usage queries, and utilization | `internal/handler/events_test.go`, `internal/handler/rates_test.go`, `internal/handler/budget_policies_test.go`, `internal/handler/budgets_test.go`, `internal/handler/usage_test.go`, `internal/handler/utilization_test.go`, `e2e-tests/mgmt_test.go`, `e2e-tests/usage_test.go` | Budget CRUD, limit-change re-derivation, utilization math, and `QueryMe` tenant/identity scoping have direct handler tests. Add other failure cases when their API contracts are defined. |
 | Integration | One CloudEvent produces one durable charge and one balance decrement; replay produces neither; the Go writer and Rust reader agree on keys and states | `internal/handler/events_test.go`, `e2e-tests/admission_test.go`, `e2e-tests/crate_test.go` | Add concurrent duplicate-delivery coverage with PostgreSQL and Redis. Treat a missing Cargo toolchain as a failed admission-contract gate, not a passing skip. |
 | Negative and failure | Invalid requests and tenant isolation fail as specified; database and Redis failures do not silently corrupt accounting or admission state | `e2e-tests/mgmt_test.go` covers missing tenant headers and tenant isolation; `e2e-tests/usage_test.go` covers an ingest without a tenant header | Add invalid inputs and unauthorized access for management and usage APIs; inject PostgreSQL failure during ingest and Redis flush/reconnect or read failure. Agree on fail-open/fail-closed behavior with the admission and Redis owners before locking assertions. |
 | Regression | Exact-limit, soft overage, multiple budgets, renewal, and Redis balance rebuild | `e2e-tests/admission_test.go`, `e2e-tests/renewal_test.go`, `internal/balance/renewal_test.go` | Add restart/upgrade, late or out-of-order event pricing, and recovery scenarios once deployment and replay contracts are defined. |
@@ -43,18 +43,24 @@ lowest layer that can prove it, and use the product suite for the boundaries.
 
 ## Execution and pipeline gates
 
-1. Run `make test` for Go unit and handler tests and `make test-rust` for the
-   admission crate on each change. A missing Cargo toolchain is an environment
-   failure for the admission-contract gate.
+1. Every PR targeting `v2` runs `make test` (Go unit and handler tests with
+   `-race`) and `make test-rust` (admission crate unit tests). A failed test or
+   missing Cargo toolchain fails the workflow. Rust's `cargo test` does not use
+   Go's `-race` option. The `test` status must also be a required check in the
+   effective `v2` repository rules for a failed workflow to block merging.
+   That repository setting requires a maintainer with ruleset permissions; it
+   is not configured by this code change.
 2. Run `make test-e2e` against a disposable service, PostgreSQL, and Redis or
    Valkey. The target uses `-count=1` because these tests depend on live state
    outside the Go test cache. The crate E2E tests require Cargo.
 3. Run the Python product suite on a cluster with the AGO/AGC metering deployment
    and collector integration. Record the image under test and keep Go and Python
    ownership separate.
-4. Onboard the appropriate suites to the RHOAI Components-Testing pipeline for
-   nightlies and release candidates. Record test commands, dependencies,
-   timeouts, owners, and result artifact locations; confirm ATRIS integration.
+4. Run live-stack Go E2E and cluster-level Python product E2E nightly rather
+   than in the blocking unit-test PR gate. Onboard the appropriate suites to
+   the RHOAI Components-Testing pipeline for nightlies and release candidates.
+   Record test commands, dependencies, timeouts, owners, and result artifact
+   locations; confirm ATRIS integration.
 5. Publish JUnit results and diagnostic logs for failures, with credentials and
    personal usage data removed. Demonstrate a passing nightly and release
    candidate run before considering pipeline onboarding complete.

@@ -14,13 +14,15 @@ import (
 
 type usageStore struct {
 	store.Store
-	result  *api.UsageResult
-	deleted int64
-	lastQ   *api.UsageQuery
+	result     *api.UsageResult
+	deleted    int64
+	lastQ      *api.UsageQuery
+	lastTenant string
 }
 
 func (s *usageStore) QueryUsage(ctx context.Context, tenantID string, query *api.UsageQuery) (*api.UsageResult, error) {
 	s.lastQ = query
+	s.lastTenant = tenantID
 	return s.result, nil
 }
 
@@ -86,6 +88,9 @@ func TestUsageQueryMe_ForcesUserScope(t *testing.T) {
 	if us.lastQ.Org != "" {
 		t.Errorf("org = %q, want empty (cleared by /my)", us.lastQ.Org)
 	}
+	if us.lastTenant != "acme-corp" {
+		t.Errorf("tenant = %q, want acme-corp", us.lastTenant)
+	}
 }
 
 func TestUsageQueryMe_MissingIdentity(t *testing.T) {
@@ -99,6 +104,9 @@ func TestUsageQueryMe_MissingIdentity(t *testing.T) {
 
 	if rec.Code != http.StatusBadRequest {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusBadRequest)
+	}
+	if us.lastQ != nil {
+		t.Fatal("missing identity must not query usage")
 	}
 }
 

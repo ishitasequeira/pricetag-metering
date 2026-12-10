@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"github.com/opendatahub-io/ai-metering-service/internal/admission"
 	"github.com/opendatahub-io/ai-metering-service/internal/api"
 	"github.com/opendatahub-io/ai-metering-service/internal/store"
 )
@@ -22,6 +23,9 @@ type budgetStore struct {
 	createErr  error
 	deleteErr  error
 	deletedKey string
+	charges    int64
+	policies   []store.PolicyWithRates
+	targets    []store.ChargeTarget
 }
 
 func (s *budgetStore) ListBudgets(ctx context.Context, tenantID string, pg store.Pagination) (*api.Listing[api.BudgetResource], error) {
@@ -53,6 +57,35 @@ func (s *budgetStore) CreateBudget(ctx context.Context, tenantID string, budget 
 		}
 	}
 	return res, nil
+}
+
+func (s *budgetStore) UpdateBudget(ctx context.Context, tenantID, id string, budget *api.Budget, actor string, callback func(previousLimit int64, res *api.BudgetResource) error) (*api.BudgetResource, int64, error) {
+	old := s.budgets[id]
+	res := &api.BudgetResource{
+		Metadata: api.Metadata{ID: id, TenantID: tenantID, UpdatedBy: actor},
+		Spec:     *budget,
+	}
+	if err := callback(old.Spec.Limit, res); err != nil {
+		return nil, 0, err
+	}
+	s.budgets[id] = res
+	return res, old.Spec.Limit, nil
+}
+
+func (s *budgetStore) FindPoliciesForBudget(context.Context, string, string) ([]api.BudgetPolicyResource, error) {
+	return nil, nil
+}
+
+func (s *budgetStore) SumBudgetCharges(context.Context, string, string, time.Time, time.Time) (int64, error) {
+	return s.charges, nil
+}
+
+func (s *budgetStore) ListChargeTargets(context.Context, string, string) ([]store.ChargeTarget, error) {
+	return s.targets, nil
+}
+
+func (s *budgetStore) FindPoliciesWithRates(context.Context, string, api.Identity) ([]store.PolicyWithRates, error) {
+	return s.policies, nil
 }
 
 func (s *budgetStore) DeleteBudget(ctx context.Context, tenantID, id string, callback func() error) error {
@@ -95,6 +128,8 @@ func budgetRouter(bs *budgetStore, kv *budgetKV) *gin.Engine {
 	router.GET("/budgets", RequireTenant(), h.List)
 	router.GET("/budgets/:id", RequireTenant(), h.Get)
 	router.POST("/budgets", RequireTenant(), h.Create)
+	router.PUT("/budgets/:id", RequireTenant(), h.Update)
+	router.GET("/budgets/:id/utilization", RequireTenant(), h.Utilization)
 	router.DELETE("/budgets/:id", RequireTenant(), h.Delete)
 	return router
 }
@@ -173,8 +208,8 @@ func TestBudgetCreate(t *testing.T) {
 	if rec.Code != http.StatusCreated {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusCreated)
 	}
-	if len(kv.keys) == 0 {
-		t.Error("balance key not set in KV store")
+	if got := kv.keys[admission.BuildBalanceKey("acme-corp", "b1")]; got != "1000" {
+		t.Errorf("initial balance = %q, want 1000", got)
 	}
 }
 
@@ -201,6 +236,114 @@ func TestBudgetCreate_InvalidPeriod(t *testing.T) {
 	}
 }
 
+func TestBudgetUpdateRebuildsBalanceAndAdmissionFlag(t *testing.T) {
+	for _, tc := range []struct {
+		name       string
+		oldLimit   int64
+		newLimit   int64
+		oldBalance string
+		newBalance string
+		oldFlag    admission.State
+		newFlag    admission.State
+	}{
+		{"raise limit clears deny", 100, 200, "-50", "50", admission.StateDeny, admission.StateAllow},
+		{"lower limit sets deny", 200, 100, "50", "-50", admission.StateAllow, admission.StateDeny},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			budget := api.Budget{
+				Name: "team-budget", Limit: tc.newLimit, PeriodStart: time.Now().UTC().Add(-48 * time.Hour),
+				PeriodDuration: "P30D", RenewalType: api.RenewalDrain,
+			}
+			resource := map[string]string{"model": "m1"}
+			identity := api.Identity{User: "alice", Tenant: "acme-corp"}
+			subject := api.Subject{Kind: api.SubjectKindUser, Name: "alice"}
+			policy := api.BudgetPolicyResource{Spec: api.BudgetPolicy{
+				BudgetRef: "b1", RateRef: "r1", Subjects: []api.Subject{subject},
+			}}
+			bs := &budgetStore{
+				budgets:  map[string]*api.BudgetResource{"b1": {Metadata: api.Metadata{ID: "b1", TenantID: "acme-corp"}, Spec: api.Budget{Limit: tc.oldLimit}}},
+				charges:  150,
+				policies: []store.PolicyWithRates{{Policy: policy, Items: []api.RateItem{{Resource: map[string]string{}, Costs: map[string]int64{"input_tokens": 1}}}}},
+				targets:  []store.ChargeTarget{{Identity: identity, Resource: resource}},
+			}
+			balanceKey := admission.BuildBalanceKey("acme-corp", "b1")
+			flagKey := admission.BuildAdmissionKey("acme-corp", subject, resource)
+			kv := &budgetKV{keys: map[string]string{balanceKey: tc.oldBalance, flagKey: string(tc.oldFlag)}}
+			router := budgetRouter(bs, kv)
+			body, _ := json.Marshal(budget)
+			req := httptest.NewRequest(http.MethodPut, "/budgets/b1", bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			req.Header.Set("X-Tenant", "acme-corp")
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, req)
+
+			if rec.Code != http.StatusOK {
+				t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+			}
+			if got := kv.keys[balanceKey]; got != tc.newBalance {
+				t.Errorf("balance after limit change = %q, want %s", got, tc.newBalance)
+			}
+			if got := kv.keys[flagKey]; got != string(tc.newFlag) {
+				t.Errorf("admission flag = %q, want %s", got, tc.newFlag)
+			}
+			if got := bs.budgets["b1"].Spec.Limit; got != tc.newLimit {
+				t.Errorf("stored limit = %d, want %d", got, tc.newLimit)
+			}
+		})
+	}
+}
+
+func TestBudgetUtilizationUsesLedgerCharges(t *testing.T) {
+	budget := &api.BudgetResource{
+		Metadata: api.Metadata{ID: "b1", TenantID: "acme-corp"},
+		Spec:     api.Budget{Name: "team-budget", Limit: 200, PeriodStart: time.Now().UTC().Add(-48 * time.Hour), PeriodDuration: "P30D", RenewalType: api.RenewalDrain},
+	}
+	bs := &budgetStore{budgets: map[string]*api.BudgetResource{"b1": budget}, charges: 150}
+	router := budgetRouter(bs, &budgetKV{keys: map[string]string{}})
+	req := httptest.NewRequest(http.MethodGet, "/budgets/b1/utilization", nil)
+	req.Header.Set("X-Tenant", "acme-corp")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var got api.BudgetUtilization
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Spent != 150 || got.Remaining != 50 || got.Utilization == nil || *got.Utilization != 0.75 {
+		t.Errorf("utilization = %+v, want spent=150 remaining=50 ratio=0.75", got)
+	}
+}
+
+func TestBudgetUtilizationReportsOverage(t *testing.T) {
+	budget := &api.BudgetResource{
+		Metadata: api.Metadata{ID: "b1", TenantID: "acme-corp"},
+		Spec: api.Budget{
+			Name: "team-budget", Limit: 100, PeriodStart: time.Now().UTC().Add(-48 * time.Hour),
+			PeriodDuration: "P30D", RenewalType: api.RenewalDrain,
+		},
+	}
+	bs := &budgetStore{budgets: map[string]*api.BudgetResource{"b1": budget}, charges: 150}
+	router := budgetRouter(bs, &budgetKV{keys: map[string]string{}})
+	req := httptest.NewRequest(http.MethodGet, "/budgets/b1/utilization", nil)
+	req.Header.Set("X-Tenant", "acme-corp")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusOK {
+		t.Fatalf("status = %d, want 200: %s", rec.Code, rec.Body.String())
+	}
+	var got api.BudgetUtilization
+	if err := json.Unmarshal(rec.Body.Bytes(), &got); err != nil {
+		t.Fatal(err)
+	}
+	if got.Spent != 150 || got.Remaining != -50 || got.Overage != 50 || got.Utilization == nil || *got.Utilization != 1.5 {
+		t.Errorf("utilization = %+v, want spent=150 remaining=-50 overage=50 ratio=1.5", got)
+	}
+}
+
 func TestBudgetDeleteRefusesWhileReferenced(t *testing.T) {
 	bs := &budgetStore{deleteErr: store.ErrInUse}
 	router := budgetRouter(bs, &budgetKV{keys: map[string]string{}})
@@ -216,7 +359,8 @@ func TestBudgetDeleteRefusesWhileReferenced(t *testing.T) {
 }
 
 func TestBudgetDelete(t *testing.T) {
-	kv := &budgetKV{keys: map[string]string{"some-key": "100"}}
+	key := admission.BuildBalanceKey("acme-corp", "b1")
+	kv := &budgetKV{keys: map[string]string{key: "100"}}
 	bs := &budgetStore{}
 	router := budgetRouter(bs, kv)
 
@@ -227,5 +371,8 @@ func TestBudgetDelete(t *testing.T) {
 
 	if rec.Code != http.StatusNoContent {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNoContent)
+	}
+	if _, exists := kv.keys[key]; exists {
+		t.Fatal("deleted budget's balance key remains")
 	}
 }
