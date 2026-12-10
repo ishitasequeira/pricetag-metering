@@ -62,7 +62,7 @@ func (rf *renewalFixture) ingestAt(t *testing.T, eventID string, eventTime time.
 }
 
 func (rf *renewalFixture) flagKey() string {
-	return admission.BuildAdmissionKey(tenant, api.Subject{Kind: api.SubjectKindTenant, Name: tenant}, rf.resource)
+	return admission.BuildAdmissionKey(tenant, api.Subject{Kind: api.SubjectKindTenant, Name: tenant}, rf.resource, "")
 }
 
 func (rf *renewalFixture) expectBalance(t *testing.T, want int64) {

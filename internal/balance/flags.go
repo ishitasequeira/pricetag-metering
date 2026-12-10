@@ -140,7 +140,7 @@ func RecomputeTargets(
 			return fmt.Errorf("recompute flags for %s: %w", target.Identity.User, err)
 		}
 		for _, subject := range dropSubjects {
-			key := admission.BuildAdmissionKey(tenantID, subject, target.Resource)
+			key := admission.BuildAdmissionKey(tenantID, subject, target.Resource, target.Identity.Organization)
 			if _, kept := states[key]; kept {
 				continue
 			}

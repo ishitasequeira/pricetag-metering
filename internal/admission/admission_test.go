@@ -61,17 +61,19 @@ func TestBuildAdmissionKey(t *testing.T) {
 
 	cases := []struct {
 		subject api.Subject
+		org     string
 		want    string
 	}{
-		{api.Subject{Kind: "user", Name: "alice"}, "ai-metering:acme-corp:admit:user:alice:" + hash},
-		{api.Subject{Kind: "group", Name: "engineering"}, "ai-metering:acme-corp:admit:group:engineering:" + hash},
-		{api.Subject{Kind: "organization", Name: "research"}, "ai-metering:acme-corp:admit:organization:research:" + hash},
-		{api.Subject{Kind: "tenant", Name: "acme-corp"}, "ai-metering:acme-corp:admit:tenant:acme-corp:" + hash},
+		{api.Subject{Kind: "user", Name: "alice"}, "", "ai-metering:acme-corp:admit:user:alice:" + hash},
+		{api.Subject{Kind: "group", Name: "engineering"}, "", "ai-metering:acme-corp:admit:group:engineering:" + hash},
+		{api.Subject{Kind: "group", Name: "engineering"}, "research", "ai-metering:acme-corp:admit:group:research/engineering:" + hash},
+		{api.Subject{Kind: "organization", Name: "research"}, "", "ai-metering:acme-corp:admit:organization:research:" + hash},
+		{api.Subject{Kind: "tenant", Name: "acme-corp"}, "", "ai-metering:acme-corp:admit:tenant:acme-corp:" + hash},
 	}
 	for _, c := range cases {
-		got := BuildAdmissionKey("acme-corp", c.subject, resource)
+		got := BuildAdmissionKey("acme-corp", c.subject, resource, c.org)
 		if got != c.want {
-			t.Errorf("BuildAdmissionKey(%+v): expected %s, got %s", c.subject, c.want, got)
+			t.Errorf("BuildAdmissionKey(%+v, org=%q): expected %s, got %s", c.subject, c.org, c.want, got)
 		}
 	}
 }
@@ -90,10 +92,10 @@ func TestBuildAdmissionKey_MatchesBuildAdmissionKeys(t *testing.T) {
 	keys := BuildAdmissionKeys("acme-corp", identity, resource)
 
 	pairs := map[string]string{
-		BuildAdmissionKey("acme-corp", api.Subject{Kind: "user", Name: "alice"}, resource):            keys.User,
-		BuildAdmissionKey("acme-corp", api.Subject{Kind: "group", Name: "engineering"}, resource):     keys.Groups[0],
-		BuildAdmissionKey("acme-corp", api.Subject{Kind: "organization", Name: "research"}, resource): keys.Organization,
-		BuildAdmissionKey("acme-corp", api.Subject{Kind: "tenant", Name: "acme-corp"}, resource):      keys.Tenant,
+		BuildAdmissionKey("acme-corp", api.Subject{Kind: "user", Name: "alice"}, resource, "research"):            keys.User,
+		BuildAdmissionKey("acme-corp", api.Subject{Kind: "group", Name: "engineering"}, resource, "research"):     keys.Groups[0],
+		BuildAdmissionKey("acme-corp", api.Subject{Kind: "organization", Name: "research"}, resource, "research"): keys.Organization,
+		BuildAdmissionKey("acme-corp", api.Subject{Kind: "tenant", Name: "acme-corp"}, resource, "research"):      keys.Tenant,
 	}
 	for subjectKey, identityKey := range pairs {
 		if subjectKey != identityKey {
@@ -122,10 +124,10 @@ func TestBuildAdmitKeys_AllFields(t *testing.T) {
 	if len(keys.Groups) != 2 {
 		t.Fatalf("expected 2 group keys, got %d", len(keys.Groups))
 	}
-	if keys.Groups[0] != "ai-metering:acme-corp:admit:group:engineering:"+hash {
+	if keys.Groups[0] != "ai-metering:acme-corp:admit:group:research/engineering:"+hash {
 		t.Errorf("Group[0]: got %s", keys.Groups[0])
 	}
-	if keys.Groups[1] != "ai-metering:acme-corp:admit:group:ml-team:"+hash {
+	if keys.Groups[1] != "ai-metering:acme-corp:admit:group:research/ml-team:"+hash {
 		t.Errorf("Group[1]: got %s", keys.Groups[1])
 	}
 

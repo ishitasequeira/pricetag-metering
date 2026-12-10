@@ -50,12 +50,28 @@ func BuildReverseMapEntry(tenantID string, resource map[string]string) (key stri
 	return key, value, nil
 }
 
+// qualifyGroupName qualifies a group name with the organization when one is
+// present, so two organizations under the same tenant that define a group
+// with the same name do not share a flag. Without an organization the name
+// is used as-is (vanilla RHOAI without AI Grid organizations).
+func qualifyGroupName(name, organization string) string {
+	if organization != "" {
+		return organization + "/" + name
+	}
+	return name
+}
+
 // BuildAdmissionKey builds the admission flag key for one (subject, resource)
-// pair. SubjectKind values are the key segments themselves, and the set is
-// closed (validated at policy creation), so the kind embeds directly.
-func BuildAdmissionKey(tenantID string, subject api.Subject, resource map[string]string) string {
+// pair. The organization qualifies group names so identically named groups
+// in different organizations get distinct flags (see ADR § Group and
+// Organization Scoping). Pass the identity's organization; empty when none.
+func BuildAdmissionKey(tenantID string, subject api.Subject, resource map[string]string, organization string) string {
+	name := subject.Name
+	if subject.Kind == api.SubjectKindGroup {
+		name = qualifyGroupName(name, organization)
+	}
 	return fmt.Sprintf("ai-metering:%s:admit:%s:%s:%s",
-		tenantID, subject.Kind, subject.Name, ResourceHash(resource))
+		tenantID, subject.Kind, name, ResourceHash(resource))
 }
 
 func BuildAdmissionKeys(tenantID string, identity api.Identity, resource map[string]string) AdmissionKeys {
@@ -70,7 +86,8 @@ func BuildAdmissionKeys(tenantID string, identity api.Identity, resource map[str
 	}
 
 	for _, group := range identity.Groups {
-		keys.Groups = append(keys.Groups, fmt.Sprintf("ai-metering:%s:admit:group:%s:%s", tenantID, group, hash))
+		name := qualifyGroupName(group, identity.Organization)
+		keys.Groups = append(keys.Groups, fmt.Sprintf("ai-metering:%s:admit:group:%s:%s", tenantID, name, hash))
 	}
 
 	if identity.Organization != "" {

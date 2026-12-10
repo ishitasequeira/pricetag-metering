@@ -41,7 +41,7 @@ func (f *failingFlagStore) DeleteKey(ctx context.Context, tenant, key string) er
 func TestRecomputeTargetsDeletesStaleFlag(t *testing.T) {
 	resource := map[string]string{"model": "m1"}
 	subject := api.Subject{Kind: api.SubjectKindUser, Name: "alice"}
-	key := admission.BuildAdmissionKey(tenantID, subject, resource)
+	key := admission.BuildAdmissionKey(tenantID, subject, resource, "")
 	kv := newFakeKeyStore()
 	kv.data[key] = string(admission.StateDeny)
 	targets := []store.ChargeTarget{{Identity: api.Identity{User: "alice", Tenant: tenantID}, Resource: resource}}
@@ -65,7 +65,7 @@ func TestRecomputeTargetsKeepsFlagStillOwnedByPolicy(t *testing.T) {
 		BudgetRef: "b1", RateRef: "rate-1", Subjects: []api.Subject{subject},
 	}}
 	s, kv := recomputeFixture(t, map[string]int64{"b1": -1}, []api.BudgetPolicyResource{policy})
-	key := admission.BuildAdmissionKey(tenantID, subject, resource)
+	key := admission.BuildAdmissionKey(tenantID, subject, resource, "")
 	kv.data[key] = string(admission.StateAllow)
 	targets := []store.ChargeTarget{{Identity: api.Identity{User: "alice", Tenant: tenantID}, Resource: resource}}
 
@@ -83,7 +83,7 @@ func TestRecomputeTargetsKeepsFlagStillOwnedByPolicy(t *testing.T) {
 func TestFlagStorageErrorsStopRecompute(t *testing.T) {
 	resource := map[string]string{"model": "m1"}
 	subject := api.Subject{Kind: api.SubjectKindUser, Name: "alice"}
-	key := admission.BuildAdmissionKey(tenantID, subject, resource)
+	key := admission.BuildAdmissionKey(tenantID, subject, resource, "")
 	targets := []store.ChargeTarget{{Identity: api.Identity{User: "alice", Tenant: tenantID}, Resource: resource}}
 	wantErr := errors.New("redis unavailable")
 
@@ -123,7 +123,7 @@ func TestRecomputeFlagRejectsUnreadableBalance(t *testing.T) {
 		BudgetRef: "b1", RateRef: "rate-1", Subjects: []api.Subject{subject},
 	}}
 	s, baseKV := recomputeFixture(t, map[string]int64{"b1": -1}, []api.BudgetPolicyResource{policy})
-	flagKey := admission.BuildAdmissionKey(tenantID, subject, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, subject, resource, "")
 	baseKV.data[flagKey] = string(admission.StateDeny)
 	identity := api.Identity{User: "alice", Tenant: tenantID}
 	wantErr := errors.New("redis unavailable")

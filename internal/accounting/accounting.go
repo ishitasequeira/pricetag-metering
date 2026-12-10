@@ -55,7 +55,7 @@ func ResolveApplicable(ctx context.Context, s store.Store, tenantID string, iden
 
 		keys := make([]string, 0)
 		for _, subject := range MatchSubjects(policy.Spec.Subjects, identity) {
-			keys = append(keys, admission.BuildAdmissionKey(tenantID, subject, resource))
+			keys = append(keys, admission.BuildAdmissionKey(tenantID, subject, resource, identity.Organization))
 		}
 
 		a := Applicable{
