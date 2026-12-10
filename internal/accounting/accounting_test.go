@@ -127,8 +127,12 @@ func assertNotContains(t *testing.T, items []string, want ...string) {
 	}
 }
 
-func tenantKey(kind, name string, resource map[string]string) string {
-	return admission.BuildAdmissionKey("acme-corp", api.Subject{Kind: api.SubjectKind(kind), Name: name}, resource)
+func tenantKey(kind, name string, resource map[string]string, org ...string) string {
+	o := ""
+	if len(org) > 0 {
+		o = org[0]
+	}
+	return admission.BuildAdmissionKey("acme-corp", api.Subject{Kind: api.SubjectKind(kind), Name: name}, resource, o)
 }
 
 // --- ResolveCharges ---
@@ -318,7 +322,7 @@ func TestResolveCharges_GroupAndOrgPolicies(t *testing.T) {
 	}
 	keys := chargeKeys(t, charges)
 	assertContains(t, keys,
-		tenantKey("group", "engineering", event.Data.Resource),
+		tenantKey("group", "engineering", event.Data.Resource, "research"),
 		tenantKey("organization", "research", event.Data.Resource))
 }
 

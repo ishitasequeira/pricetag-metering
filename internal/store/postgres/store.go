@@ -582,6 +582,15 @@ func (s *PGStore) FindPoliciesWithRates(ctx context.Context, tenantID string, id
 		conditions = append(conditions, fmt.Sprintf("p.subjects @> $%d::jsonb", argN))
 		args = append(args, string(subj))
 		argN++
+		// Org-qualified group: a policy may scope a group to an organization
+		// (name: "org/group"). Probe for the qualified form too so the OR
+		// picks up org-scoped policies; MatchSubjects does the precise check.
+		if identity.Organization != "" {
+			qualified, _ := json.Marshal([]api.Subject{{Kind: "group", Name: identity.Organization + "/" + g}})
+			conditions = append(conditions, fmt.Sprintf("p.subjects @> $%d::jsonb", argN))
+			args = append(args, string(qualified))
+			argN++
+		}
 	}
 	if identity.Organization != "" {
 		subj, _ := json.Marshal([]api.Subject{{Kind: "organization", Name: identity.Organization}})

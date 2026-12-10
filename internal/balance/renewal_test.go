@@ -252,7 +252,7 @@ func TestRecomputeFlags_LiftsDenyAfterRenewal(t *testing.T) {
 	resource := map[string]string{"model": "claude"}
 	s, kv := recomputeFixture(t, map[string]int64{"budget-1": 1000}, policies)
 
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
 	kv.data[flagKey] = string(admission.StateDeny)
 
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, api.Identity{User: "alice", Tenant: tenantID}, resource); err != nil {
@@ -291,7 +291,7 @@ func TestRecomputeFlags_KeepsDenyFromOtherBudget(t *testing.T) {
 	// budget-1 renewed and healthy; budget-2 still in soft overage.
 	s, kv := recomputeFixture(t, map[string]int64{"budget-1": 1000, "budget-2": -50}, policies)
 
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
 
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, api.Identity{User: "alice", Tenant: tenantID}, resource); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -315,7 +315,7 @@ func TestRecomputeFlags_DeductOverageCanStartNegative(t *testing.T) {
 	resource := map[string]string{"model": "claude"}
 	s, kv := recomputeFixture(t, map[string]int64{"budget-1": -200}, policies)
 
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
 	kv.data[flagKey] = string(admission.StateAllow)
 
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, api.Identity{User: "alice", Tenant: tenantID}, resource); err != nil {
@@ -338,7 +338,7 @@ func TestRecomputeFlags_WritesOnlyChanged(t *testing.T) {
 	resource := map[string]string{"model": "claude"}
 	s, kv := recomputeFixture(t, map[string]int64{"budget-1": 1000}, policies)
 
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindTenant, Name: tenantID}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindTenant, Name: tenantID}, resource, "")
 	kv.data[flagKey] = string(admission.StateAllow) // already correct
 
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, api.Identity{User: "alice", Tenant: tenantID}, resource); err != nil {
@@ -372,7 +372,7 @@ func TestRecomputeFlags_FoldsAllSubjectsOfIdentity(t *testing.T) {
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, identity, resource); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	groupKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindGroup, Name: "engineering"}, resource)
+	groupKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindGroup, Name: "engineering"}, resource, "")
 	if got := kv.data[groupKey]; got != string(admission.StateDeny) {
 		t.Fatalf("expected the group flag to be deny, got %q", got)
 	}
@@ -395,7 +395,7 @@ func TestRecomputeFlags_SkipsBudgetWithoutBalanceState(t *testing.T) {
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, api.Identity{User: "alice", Tenant: tenantID}, resource); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
 	if _, exists := kv.data[flagKey]; exists {
 		t.Fatal("a budget without balance state must not produce a flag")
 	}
@@ -423,7 +423,7 @@ func TestRecomputeFlags_RateMismatchLeavesFlagUntouched(t *testing.T) {
 		}}},
 	}
 
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
 	kv.data[flagKey] = string(admission.StateOver)
 
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, api.Identity{User: "alice", Tenant: tenantID}, resource); err != nil {
@@ -531,7 +531,7 @@ func TestRecomputeFlags_RebuildsMissingBalance(t *testing.T) {
 		t.Fatalf("unexpected error: %v", err)
 	}
 
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
 	if got := kv.data[flagKey]; got != string(admission.StateDeny) {
 		t.Fatalf("expected deny from the rebuilt balance (-300), got %q", got)
 	}
@@ -557,7 +557,7 @@ func TestRecomputeFlags_SkipsUnresolvableBudgetWithoutBalance(t *testing.T) {
 	if err := recomputeFlag(context.Background(), s, kv, tenantID, api.Identity{User: "alice", Tenant: tenantID}, resource); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
+	flagKey := admission.BuildAdmissionKey(tenantID, api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
 	if _, exists := kv.data[flagKey]; exists {
 		t.Fatal("an unresolvable budget must not produce a flag")
 	}

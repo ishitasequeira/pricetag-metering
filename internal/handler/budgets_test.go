@@ -277,7 +277,7 @@ func TestBudgetUpdateRebuildsBalanceAndAdmissionFlag(t *testing.T) {
 				targets:  []store.ChargeTarget{{Identity: identity, Resource: resource}},
 			}
 			balanceKey := admission.BuildBalanceKey("acme-corp", "b1")
-			flagKey := admission.BuildAdmissionKey("acme-corp", subject, resource)
+			flagKey := admission.BuildAdmissionKey("acme-corp", subject, resource, "")
 			kv := &budgetKV{keys: map[string]string{balanceKey: tc.oldBalance, flagKey: string(tc.oldFlag)}}
 			router := budgetRouter(bs, kv)
 			body, _ := json.Marshal(budget)

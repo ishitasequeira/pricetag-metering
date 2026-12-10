@@ -214,7 +214,7 @@ func deletePolicy(t *testing.T, ps *policyStore, kv store.KeyStore, id string) i
 func TestUpdatePolicyBudgetRefChangeRecomputesFlags(t *testing.T) {
 	subject := subj(api.SubjectKindUser, "alice")
 	resource := map[string]string{"model": "m1"}
-	key := admission.BuildAdmissionKey("acme-corp", subject, resource)
+	key := admission.BuildAdmissionKey("acme-corp", subject, resource, "")
 	kv := &budgetKV{keys: map[string]string{
 		key: "deny",
 		// The new budget's balance is positive, so the recompute must lift
@@ -263,7 +263,7 @@ func TestUpdatePolicyBudgetRefChangeRecomputesFlags(t *testing.T) {
 func TestDeletePolicyClearsOrphanedAdmissionFlag(t *testing.T) {
 	subject := subj(api.SubjectKindUser, "alice")
 	resource := map[string]string{"model": "m1"}
-	key := admission.BuildAdmissionKey("acme-corp", subject, resource)
+	key := admission.BuildAdmissionKey("acme-corp", subject, resource, "")
 	kv := &budgetKV{keys: map[string]string{key: "deny"}}
 	ps := &policyStore{
 		policy: &api.BudgetPolicyResource{
@@ -288,7 +288,7 @@ func TestDeletePolicyClearsOrphanedAdmissionFlag(t *testing.T) {
 func TestDeletePolicyKeepsFlagAnotherPolicyProduces(t *testing.T) {
 	subject := subj(api.SubjectKindUser, "alice")
 	resource := map[string]string{"model": "m1"}
-	key := admission.BuildAdmissionKey("acme-corp", subject, resource)
+	key := admission.BuildAdmissionKey("acme-corp", subject, resource, "")
 	kv := &budgetKV{keys: map[string]string{
 		key: "allow",
 		// Balance of the surviving policy's budget, so the recompute folds

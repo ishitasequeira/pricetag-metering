@@ -175,8 +175,8 @@ func usageEvent() *api.CloudEvent {
 // each under its own policy's overage semantics.
 func TestIngestOverlappingPoliciesShareBudget(t *testing.T) {
 	resource := map[string]string{"model": "m1"}
-	userKey := admission.BuildAdmissionKey("acme-corp", api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource)
-	groupKey := admission.BuildAdmissionKey("acme-corp", api.Subject{Kind: api.SubjectKindGroup, Name: "team"}, resource)
+	userKey := admission.BuildAdmissionKey("acme-corp", api.Subject{Kind: api.SubjectKindUser, Name: "alice"}, resource, "")
+	groupKey := admission.BuildAdmissionKey("acme-corp", api.Subject{Kind: api.SubjectKindGroup, Name: "team"}, resource, "")
 
 	fs := &fakeStore{
 		policies: []store.PolicyWithRates{

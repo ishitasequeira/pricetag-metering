@@ -185,7 +185,7 @@ func (at *admissionTest) balanceKey(i int) string {
 }
 
 func (at *admissionTest) flagKeyFor(kind, name string) string {
-	return admission.BuildAdmissionKey(tenant, api.Subject{Kind: api.SubjectKind(kind), Name: name}, at.resource)
+	return admission.BuildAdmissionKey(tenant, api.Subject{Kind: api.SubjectKind(kind), Name: name}, at.resource, "")
 }
 
 func (at *admissionTest) clearFlag(kind, name string) {
