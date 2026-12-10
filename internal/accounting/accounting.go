@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/opendatahub-io/ai-metering-service/internal/admission"
 	"github.com/opendatahub-io/ai-metering-service/internal/api"
@@ -133,6 +134,12 @@ func ResolveCharges(ctx context.Context, s store.Store, kv store.KeyStore, tenan
 // sole place where policy subjects and event identities are intersected.
 // A policy returned by FindPoliciesForIdentity always has at least one
 // matching subject.
+//
+// Group subjects may be qualified with an organization prefix (org/group) to
+// restrict matching to a specific organization. An unqualified group name
+// matches regardless of organization. The identity's groups are always
+// unqualified — the organization is a separate identity field — so the
+// matching builds both forms for comparison.
 func MatchSubjects(subjects []api.Subject, identity api.Identity) []api.Subject {
 	matched := make([]api.Subject, 0, len(subjects))
 	for _, subject := range subjects {
@@ -142,7 +149,7 @@ func MatchSubjects(subjects []api.Subject, identity api.Identity) []api.Subject 
 				matched = append(matched, subject)
 			}
 		case api.SubjectKindGroup:
-			if slices.Contains(identity.Groups, subject.Name) {
+			if matchGroup(subject.Name, identity.Groups, identity.Organization) {
 				matched = append(matched, subject)
 			}
 		case api.SubjectKindOrganization:
@@ -156,6 +163,19 @@ func MatchSubjects(subjects []api.Subject, identity api.Identity) []api.Subject 
 		}
 	}
 	return matched
+}
+
+// matchGroup checks whether a policy group subject name matches any of the
+// identity's groups. The subject name is either plain ("eng") or qualified
+// ("research/eng"). A plain name matches any group regardless of org; a
+// qualified name matches only when both the org prefix and the group name
+// match the identity.
+func matchGroup(subjectName string, groups []string, organization string) bool {
+	org, name, qualified := strings.Cut(subjectName, "/")
+	if !qualified {
+		return slices.Contains(groups, subjectName)
+	}
+	return organization == org && slices.Contains(groups, name)
 }
 
 // MatchRateItem finds the best matching rate item for the given resource keys.

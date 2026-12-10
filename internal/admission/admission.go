@@ -53,8 +53,13 @@ func BuildReverseMapEntry(tenantID string, resource map[string]string) (key stri
 // qualifyGroupName qualifies a group name with the organization when one is
 // present, so two organizations under the same tenant that define a group
 // with the same name do not share a flag. Without an organization the name
-// is used as-is (vanilla RHOAI without AI Grid organizations).
+// is used as-is (vanilla RHOAI without AI Grid organizations). A name that
+// already contains a "/" is already qualified (an org-scoped policy subject)
+// and is returned as-is.
 func qualifyGroupName(name, organization string) string {
+	if strings.Contains(name, "/") {
+		return name
+	}
 	if organization != "" {
 		return organization + "/" + name
 	}
