@@ -3,7 +3,9 @@ package handler
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -21,6 +23,15 @@ type rateStore struct {
 	store.Store
 	catalogRates map[string]*api.ResourceCatalogRate
 	deleteErr    error
+	getRateErr   error
+	updateErr    error
+}
+
+func (s *rateStore) GetRate(ctx context.Context, tenantID, id string) (*api.RateResource, error) {
+	if s.getRateErr != nil {
+		return nil, s.getRateErr
+	}
+	return &api.RateResource{Metadata: api.Metadata{ID: id, TenantID: tenantID}, Spec: api.Rate{Name: "r"}}, nil
 }
 
 func (s *rateStore) DeleteRate(ctx context.Context, tenantID, id string) error {
@@ -32,6 +43,9 @@ func (s *rateStore) CreateRate(ctx context.Context, tenantID string, rate *api.R
 }
 
 func (s *rateStore) UpdateRate(ctx context.Context, tenantID, id string, rate *api.Rate, actor string) (*api.RateResource, error) {
+	if s.updateErr != nil {
+		return nil, s.updateErr
+	}
 	return &api.RateResource{Metadata: api.Metadata{ID: id, UpdatedBy: actor}, Spec: *rate}, nil
 }
 
@@ -250,5 +264,62 @@ func TestRateDeleteRefusesWhileReferenced(t *testing.T) {
 
 	if rec.Code != http.StatusConflict {
 		t.Fatalf("status = %d, want %d", rec.Code, http.StatusConflict)
+	}
+}
+
+func rateRouterFor(rs *rateStore) *gin.Engine {
+	gin.SetMode(gin.TestMode)
+	router := gin.New()
+	h := NewRatesHandler(rs)
+	router.GET("/rates/:id", RequireTenant(), h.Get)
+	router.PUT("/rates/:id", RequireTenant(), h.Update)
+	return router
+}
+
+func putRate(t *testing.T, rs *rateStore, id string) int {
+	t.Helper()
+	body, err := json.Marshal(api.Rate{Name: "r", Items: []api.RateItem{{Resource: map[string]string{"model": "m1"}, Costs: map[string]int64{"input_tokens": 1}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := httptest.NewRequest(http.MethodPut, "/rates/"+id, bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Tenant", "acme-corp")
+	rec := httptest.NewRecorder()
+	rateRouterFor(rs).ServeHTTP(rec, req)
+	return rec.Code
+}
+
+func TestRateGet_MapsStoreErrors(t *testing.T) {
+	cases := []struct {
+		name string
+		err  error
+		want int
+	}{
+		{"missing row is 404", sql.ErrNoRows, http.StatusNotFound},
+		{"store failure is 500", errors.New("connection reset"), http.StatusInternalServerError},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			req := httptest.NewRequest(http.MethodGet, "/rates/r1", nil)
+			req.Header.Set("X-Tenant", "acme-corp")
+			rec := httptest.NewRecorder()
+			rateRouterFor(&rateStore{getRateErr: tc.err}).ServeHTTP(rec, req)
+			if rec.Code != tc.want {
+				t.Fatalf("status = %d, want %d", rec.Code, tc.want)
+			}
+		})
+	}
+}
+
+func TestRateUpdate_MapsStoreErrors(t *testing.T) {
+	if code := putRate(t, &rateStore{updateErr: sql.ErrNoRows}, "missing"); code != http.StatusNotFound {
+		t.Fatalf("missing rate: status = %d, want %d", code, http.StatusNotFound)
+	}
+	if code := putRate(t, &rateStore{updateErr: errors.New("deadlock detected")}, "r1"); code != http.StatusInternalServerError {
+		t.Fatalf("store failure: status = %d, want %d", code, http.StatusInternalServerError)
+	}
+	if code := putRate(t, &rateStore{}, "r1"); code != http.StatusOK {
+		t.Fatalf("success: status = %d, want %d", code, http.StatusOK)
 	}
 }

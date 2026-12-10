@@ -3,8 +3,9 @@ package handler
 import (
 	"bytes"
 	"context"
+	"database/sql"
 	"encoding/json"
-	"fmt"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -18,14 +19,16 @@ import (
 
 type budgetStore struct {
 	store.Store
-	budgets    map[string]*api.BudgetResource
-	listing    *api.Listing[api.BudgetResource]
-	createErr  error
-	deleteErr  error
-	deletedKey string
-	charges    int64
-	policies   []store.PolicyWithRates
-	targets    []store.ChargeTarget
+	budgets      map[string]*api.BudgetResource
+	listing      *api.Listing[api.BudgetResource]
+	createErr    error
+	getBudgetErr error
+	updateErr    error
+	deleteErr    error
+	deletedKey   string
+	charges      int64
+	policies     []store.PolicyWithRates
+	targets      []store.ChargeTarget
 }
 
 func (s *budgetStore) ListBudgets(ctx context.Context, tenantID string, pg store.Pagination) (*api.Listing[api.BudgetResource], error) {
@@ -36,9 +39,13 @@ func (s *budgetStore) ListBudgets(ctx context.Context, tenantID string, pg store
 }
 
 func (s *budgetStore) GetBudget(ctx context.Context, tenantID, id string) (*api.BudgetResource, error) {
+	if s.getBudgetErr != nil {
+		return nil, s.getBudgetErr
+	}
 	b, ok := s.budgets[id]
 	if !ok {
-		return nil, fmt.Errorf("not found")
+		// The Postgres store surfaces a missing row as sql.ErrNoRows.
+		return nil, sql.ErrNoRows
 	}
 	return b, nil
 }
@@ -60,6 +67,9 @@ func (s *budgetStore) CreateBudget(ctx context.Context, tenantID string, budget 
 }
 
 func (s *budgetStore) UpdateBudget(ctx context.Context, tenantID, id string, budget *api.Budget, actor string, callback func(previousLimit int64, res *api.BudgetResource) error) (*api.BudgetResource, int64, error) {
+	if s.updateErr != nil {
+		return nil, 0, s.updateErr
+	}
 	old := s.budgets[id]
 	res := &api.BudgetResource{
 		Metadata: api.Metadata{ID: id, TenantID: tenantID, UpdatedBy: actor},
@@ -374,5 +384,56 @@ func TestBudgetDelete(t *testing.T) {
 	}
 	if _, exists := kv.keys[key]; exists {
 		t.Fatal("deleted budget's balance key remains")
+	}
+}
+
+// A store failure that is not "no such row" must be a 500, not a 404: a lost
+// database is not a missing budget.
+func TestBudgetGet_StoreFailureIs500(t *testing.T) {
+	bs := &budgetStore{budgets: map[string]*api.BudgetResource{}}
+	bs.getBudgetErr = errors.New("connection reset")
+	router := budgetRouter(bs, &budgetKV{keys: map[string]string{}})
+
+	req := httptest.NewRequest(http.MethodGet, "/budgets/b1", nil)
+	req.Header.Set("X-Tenant", "acme-corp")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
+	}
+}
+
+func TestBudgetUpdate_NotFoundIs404(t *testing.T) {
+	bs := &budgetStore{budgets: map[string]*api.BudgetResource{}}
+	bs.updateErr = sql.ErrNoRows
+	router := budgetRouter(bs, &budgetKV{keys: map[string]string{}})
+
+	body, _ := json.Marshal(api.Budget{Name: "b", Limit: 10, PeriodStart: time.Now().UTC(), PeriodDuration: "P1M", RenewalType: api.RenewalDrain})
+	req := httptest.NewRequest(http.MethodPut, "/budgets/missing", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Tenant", "acme-corp")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusNotFound {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusNotFound)
+	}
+}
+
+func TestBudgetUpdate_StoreFailureIs500(t *testing.T) {
+	bs := &budgetStore{budgets: map[string]*api.BudgetResource{}}
+	bs.updateErr = errors.New("deadlock detected")
+	router := budgetRouter(bs, &budgetKV{keys: map[string]string{}})
+
+	body, _ := json.Marshal(api.Budget{Name: "b", Limit: 10, PeriodStart: time.Now().UTC(), PeriodDuration: "P1M", RenewalType: api.RenewalDrain})
+	req := httptest.NewRequest(http.MethodPut, "/budgets/b1", bytes.NewReader(body))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("X-Tenant", "acme-corp")
+	rec := httptest.NewRecorder()
+	router.ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusInternalServerError {
+		t.Fatalf("status = %d, want %d", rec.Code, http.StatusInternalServerError)
 	}
 }

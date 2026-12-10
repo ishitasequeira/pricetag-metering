@@ -1,6 +1,9 @@
 package handler
 
 import (
+	"database/sql"
+	"errors"
+	"log"
 	"net/http"
 	"strings"
 
@@ -83,4 +86,18 @@ func getGroups(c *gin.Context) []string {
 // against. Empty when the proxy forwarded none.
 func getOrganization(c *gin.Context) string {
 	return c.GetString("organization")
+}
+
+// respondStoreError maps a store failure to the status that describes it. A
+// missing row is the caller's 404; anything else — a lost connection, a
+// failed query — is a server-side fault, and its detail is logged rather than
+// returned. Handlers keep their own error codes so the payload stays
+// action-specific.
+func respondStoreError(c *gin.Context, err error, code, notFoundMessage, failureMessage string) {
+	if errors.Is(err, sql.ErrNoRows) {
+		c.JSON(http.StatusNotFound, api.NewError(code, notFoundMessage))
+		return
+	}
+	log.Printf("%s: %v", failureMessage, err)
+	c.JSON(http.StatusInternalServerError, api.NewError(code, failureMessage))
 }

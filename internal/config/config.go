@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"log"
 	"os"
@@ -101,6 +102,16 @@ func Load(dir string) (*Config, error) {
 			return nil, fmt.Errorf("parsing config %s: %w", f, err)
 		}
 		log.Printf("loaded config from %s", f)
+	}
+
+	// Both backends are mandatory in embedded mode and main connects to each
+	// eagerly, so a missing URL is a configuration typo worth naming here
+	// rather than surfacing as a driver error later.
+	if cfg.Postgres.URL == "" {
+		return nil, errors.New("postgres.url is required")
+	}
+	if cfg.Redis.URL == "" {
+		return nil, errors.New("redis.url is required")
 	}
 
 	return cfg, nil
