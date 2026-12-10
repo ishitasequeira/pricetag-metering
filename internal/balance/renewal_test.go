@@ -125,10 +125,11 @@ func TestNewBalance_DeductOverageFirstPolicyWins(t *testing.T) {
 type fakeKeyStore struct {
 	data    map[string]string
 	written map[string]bool
+	deleted map[string]bool
 }
 
 func newFakeKeyStore() *fakeKeyStore {
-	return &fakeKeyStore{data: map[string]string{}, written: map[string]bool{}}
+	return &fakeKeyStore{data: map[string]string{}, written: map[string]bool{}, deleted: map[string]bool{}}
 }
 
 func (f *fakeKeyStore) SetKey(_ context.Context, _, key, value string) error {
@@ -146,6 +147,7 @@ func (f *fakeKeyStore) GetKey(_ context.Context, _, key string) (string, error) 
 
 func (f *fakeKeyStore) DeleteKey(_ context.Context, _, key string) error {
 	delete(f.data, key)
+	f.deleted[key] = true
 	return nil
 }
 

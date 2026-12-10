@@ -8,11 +8,12 @@ fmt:
 
 # Unit tests (excludes e2e tests that require a running server)
 test:
-	go test $(shell go list ./... | grep -v /e2e-tests)
+	go test -race $(shell go list ./... | grep -v /e2e-tests)
 
 # Rust admission crate: unit tests (key vectors against the Go
 # implementation, fold semantics, CLI harness compile)
 test-rust:
+	@command -v cargo >/dev/null 2>&1 || { echo 'cargo is required for the Rust unit-test gate' >&2; exit 1; }
 	cargo test --manifest-path metering-admission/Cargo.toml
 
 # Rust admission crate: build the library and examples. --examples
