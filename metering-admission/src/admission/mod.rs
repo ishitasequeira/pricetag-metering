@@ -26,7 +26,13 @@ pub type Resource<'a> = HashMap<&'a str, &'a str>;
 #[derive(Debug, thiserror::Error)]
 pub enum AdmissionError {
     #[error("backend error: {0}")]
-    BackendError(String),
+    Backend(String),
+    #[error("timeout")]
+    Timeout,
+    #[error("unavailable: {0}")]
+    Unavailable(String),
+    #[error("corrupt flag: key={key} value={value}")]
+    CorruptState { key: String, value: String },
 }
 
 #[async_trait]
