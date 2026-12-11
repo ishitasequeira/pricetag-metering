@@ -74,9 +74,8 @@ impl AdmissionClient {
         resource: &Resource<'_>,
     ) -> Result<AdmissionResult, AdmissionError> {
         let keys = build_admission_keys(&identity.tenant, identity, resource);
-        let all: Vec<String> = keys.all().into_iter().map(str::to_string).collect();
 
-        let values = self.store.get(&all).await?;
+        let values = self.store.get(keys.all()).await?;
 
         Ok(values
             .into_iter()
@@ -89,6 +88,7 @@ impl AdmissionClient {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::admission::Subject;
     use async_trait::async_trait;
 
     struct MockStore(Vec<Option<String>>);
@@ -106,10 +106,13 @@ mod tests {
 
     fn identity() -> Identity {
         Identity {
-            user: "alice".to_string(),
-            groups: vec!["engineering".to_string(), "ml-team".to_string()],
-            organization: Some("research".to_string()),
             tenant: "acme-corp".to_string(),
+            subjects: vec![
+                Subject { kind: "user".into(), id: "alice".into() },
+                Subject { kind: "group".into(), id: "engineering".into() },
+                Subject { kind: "group".into(), id: "ml-team".into() },
+                Subject { kind: "organization".into(), id: "research".into() },
+            ],
         }
     }
 

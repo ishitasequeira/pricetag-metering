@@ -9,11 +9,14 @@ pub use redis::RedisKVStore;
 use async_trait::async_trait;
 use std::collections::HashMap;
 
+pub struct Subject {
+    pub kind: String,
+    pub id: String,
+}
+
 pub struct Identity {
-    pub user: String,
-    pub groups: Vec<String>,
-    pub organization: Option<String>,
     pub tenant: String,
+    pub subjects: Vec<Subject>,
 }
 
 /// One resource the caller wants to use, as label-like string pairs. The Go
