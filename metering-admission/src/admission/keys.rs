@@ -48,6 +48,16 @@ impl AdmissionKeys {
     }
 }
 
+/// qualify_group_name mirrors Go's admission.qualifyGroupName: prepend
+/// `{org}/` so identically named groups in different organizations get
+/// distinct keys. A name already containing "/" is returned as-is.
+fn qualify_group_name(name: &str, organization: Option<&str>) -> String {
+    match organization {
+        Some(org) if !org.is_empty() && !name.contains('/') => format!("{org}/{name}"),
+        _ => name.to_string(),
+    }
+}
+
 /// build_admission_keys mirrors Go's admission.BuildAdmissionKeys. Key shape:
 /// `ai-metering:{tenant}:admit:{kind}:{name}:{resource_hash}` where kind is
 /// one of user, group, organization, tenant (the closed set in api.SubjectKind).
@@ -55,6 +65,7 @@ impl AdmissionKeys {
 /// the identity carries those fields.
 pub fn build_admission_keys(tenant_id: &str, identity: &Identity, resource: &Resource) -> AdmissionKeys {
     let hash = resource_hash(resource);
+    let org = identity.organization.as_deref();
 
     AdmissionKeys {
         tenant: format!("ai-metering:{tenant_id}:admit:tenant:{tenant_id}:{hash}"),
@@ -62,11 +73,12 @@ pub fn build_admission_keys(tenant_id: &str, identity: &Identity, resource: &Res
         groups: identity
             .groups
             .iter()
-            .map(|group| format!("ai-metering:{tenant_id}:admit:group:{group}:{hash}"))
+            .map(|group| {
+                let qualified = qualify_group_name(group, org);
+                format!("ai-metering:{tenant_id}:admit:group:{qualified}:{hash}")
+            })
             .collect(),
-        organization: identity
-            .organization
-            .as_deref()
+        organization: org
             .and_then(non_empty)
             .map(|organization| format!("ai-metering:{tenant_id}:admit:organization:{organization}:{hash}")),
     }
@@ -142,8 +154,8 @@ mod tests {
         assert_eq!(
             keys.groups,
             vec![
-                format!("ai-metering:acme-corp:admit:group:engineering:{hash}"),
-                format!("ai-metering:acme-corp:admit:group:ml-team:{hash}")
+                format!("ai-metering:acme-corp:admit:group:research/engineering:{hash}"),
+                format!("ai-metering:acme-corp:admit:group:research/ml-team:{hash}")
             ]
         );
         assert_eq!(
@@ -167,6 +179,34 @@ mod tests {
         assert_eq!(keys.organization, None);
         assert_eq!(keys.groups.len(), 1);
         assert!(keys.tenant.starts_with("ai-metering:acme-corp:admit:tenant:acme-corp:"));
+    }
+
+    #[test]
+    fn qualify_group_name_prepends_org() {
+        assert_eq!(qualify_group_name("engineering", Some("research")), "research/engineering");
+    }
+
+    #[test]
+    fn qualify_group_name_no_org() {
+        assert_eq!(qualify_group_name("engineering", None), "engineering");
+        assert_eq!(qualify_group_name("engineering", Some("")), "engineering");
+    }
+
+    #[test]
+    fn qualify_group_name_already_qualified() {
+        assert_eq!(qualify_group_name("research/engineering", Some("other")), "research/engineering");
+    }
+
+    #[test]
+    fn build_admission_keys_no_org_leaves_groups_bare() {
+        let id = identity("", &["data-science"], None, "acme-corp");
+        let resource = resource(&[("model", "granite-3.3-8b"), ("provider", "ibm")]);
+        let hash = resource_hash(&resource);
+        let keys = build_admission_keys("acme-corp", &id, &resource);
+        assert_eq!(
+            keys.groups,
+            vec![format!("ai-metering:acme-corp:admit:group:data-science:{hash}")]
+        );
     }
 
     #[test]
