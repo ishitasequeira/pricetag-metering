@@ -5,6 +5,8 @@ import "fmt"
 const (
 	ErrInternal                 = "internal"
 	ErrBadRequest               = "bad_request"
+	ErrUnauthorized             = "unauthorized"
+	ErrForbidden                = "forbidden"
 	ErrMissingTenant            = "missing_tenant"
 	ErrCannotSetBalance         = "cannot_set_balance"
 	ErrCannotSetAdmission       = "cannot_set_admission"

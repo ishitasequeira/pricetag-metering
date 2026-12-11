@@ -19,12 +19,13 @@ import (
 )
 
 type EventsHandler struct {
-	store   store.Store
-	kvStore store.KeyStore
+	store       store.Store
+	kvStore     store.KeyStore
+	authEnabled bool
 }
 
-func NewEventsHandler(s store.Store, kv store.KeyStore) *EventsHandler {
-	return &EventsHandler{store: s, kvStore: kv}
+func NewEventsHandler(s store.Store, kv store.KeyStore, authEnabled bool) *EventsHandler {
+	return &EventsHandler{store: s, kvStore: kv, authEnabled: authEnabled}
 }
 
 // settlement is the accounting outcome of one event delivery, carried
@@ -90,16 +91,19 @@ func (h *EventsHandler) Ingest(c *gin.Context) {
 		return
 	}
 
-	// Tenant: unlike the management APIs — client-called, scoped by the
-	// authenticated X-Tenant header — ingest is machine-to-machine: Praxis
-	// (the gateway) emits the event, possibly through an OTEL Collector
-	// that forwards no management headers. The tenant is therefore the
-	// payload's identity.tenant (validated non-empty above), and the
-	// events route is registered outside the tenant-scoped group. When
-	// real authentication lands (TokenReview, a Praxis service identity),
-	// revisit: the caller's identity, not the payload, should then bound
-	// which tenants an emitter may write.
+	// When auth is enabled, the ingest caller presents a bearer token and
+	// X-Tenant header (set by RequireTenant middleware). The event's
+	// identity.tenant must match — an authenticated emitter may only write
+	// events for the tenant it declared. Without auth, the tenant is taken
+	// from the payload as before.
 	tenantID := event.Data.Identity.Tenant
+	if h.authEnabled {
+		headerTenant := getTenantID(c)
+		if !ValidateIngestTenant(headerTenant, tenantID) {
+			c.JSON(http.StatusForbidden, api.NewError(api.ErrForbidden, "event tenant does not match authenticated tenant"))
+			return
+		}
+	}
 
 	// Observability: outcome counter and duration for every event that
 	// passes validation, plus the event-time lag — the width of the
