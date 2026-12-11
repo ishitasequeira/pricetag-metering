@@ -28,17 +28,38 @@ impl AdmissionKeys {
     }
 }
 
+fn qualify_group_name(name: &str, organization: Option<&str>) -> String {
+    match organization {
+        Some(org) if !org.is_empty() && !name.contains('/') => format!("{org}/{name}"),
+        _ => name.to_string(),
+    }
+}
+
 /// build_admission_keys produces the Redis keys for one (identity, resource)
 /// pair. One key per subject plus one tenant key (always present). Key shape:
 /// `ai-metering:{tenant}:admit:{kind}:{id}:{resource_hash}`.
+///
+/// Group subjects are automatically qualified with the organization subject's
+/// id (if present) so callers don't need to pre-qualify.
 pub fn build_admission_keys(tenant_id: &str, identity: &Identity, resource: &Resource) -> AdmissionKeys {
     let hash = resource_hash(resource);
+
+    let org = identity.subjects.iter()
+        .find(|s| s.kind == "organization")
+        .map(|s| s.id.as_str());
 
     let mut keys: Vec<String> = identity
         .subjects
         .iter()
         .filter(|s| !s.id.is_empty())
-        .map(|s| format!("ai-metering:{tenant_id}:admit:{}:{}:{hash}", s.kind, s.id))
+        .map(|s| {
+            let id = if s.kind == "group" {
+                qualify_group_name(&s.id, org)
+            } else {
+                s.id.clone()
+            };
+            format!("ai-metering:{tenant_id}:admit:{}:{id}:{hash}", s.kind)
+        })
         .collect();
 
     keys.push(format!("ai-metering:{tenant_id}:admit:tenant:{tenant_id}:{hash}"));
@@ -91,13 +112,13 @@ mod tests {
     }
 
     #[test]
-    fn build_admission_keys_all_subjects() {
+    fn build_admission_keys_qualifies_groups_with_org() {
         let id = Identity {
             tenant: "acme-corp".to_string(),
             subjects: vec![
                 subject("user", "alice"),
-                subject("group", "research/engineering"),
-                subject("group", "research/ml-team"),
+                subject("group", "engineering"),
+                subject("group", "ml-team"),
                 subject("organization", "research"),
             ],
         };
@@ -115,6 +136,43 @@ mod tests {
                 format!("ai-metering:acme-corp:admit:tenant:acme-corp:{hash}"),
             ]
         );
+    }
+
+    #[test]
+    fn build_admission_keys_no_org_leaves_groups_bare() {
+        let id = Identity {
+            tenant: "acme-corp".to_string(),
+            subjects: vec![
+                subject("group", "data-science"),
+            ],
+        };
+        let res = resource(&[("model", "granite-3.3-8b"), ("provider", "ibm")]);
+        let hash = resource_hash(&res);
+        let keys = build_admission_keys("acme-corp", &id, &res);
+
+        assert_eq!(
+            keys.all(),
+            &[
+                format!("ai-metering:acme-corp:admit:group:data-science:{hash}"),
+                format!("ai-metering:acme-corp:admit:tenant:acme-corp:{hash}"),
+            ]
+        );
+    }
+
+    #[test]
+    fn build_admission_keys_already_qualified_group_unchanged() {
+        let id = Identity {
+            tenant: "acme-corp".to_string(),
+            subjects: vec![
+                subject("group", "research/engineering"),
+                subject("organization", "research"),
+            ],
+        };
+        let res = resource(&[("model", "m1")]);
+        let hash = resource_hash(&res);
+        let keys = build_admission_keys("acme-corp", &id, &res);
+
+        assert!(keys.all()[0] == format!("ai-metering:acme-corp:admit:group:research/engineering:{hash}"));
     }
 
     #[test]
