@@ -133,7 +133,7 @@ func ingestEvent(t *testing.T, fs *fakeStore, kv *fakeKV, event *api.CloudEvent)
 	router := gin.New()
 	// Matches the deployed route: /events is registered outside the
 	// tenant-scoped group — the tenant comes from the payload.
-	router.POST("/events", NewEventsHandler(fs, kv).Ingest)
+	router.POST("/events", NewEventsHandler(fs, kv, false).Ingest)
 
 	body, err := json.Marshal(event)
 	if err != nil {
@@ -345,7 +345,7 @@ const limit100 = int64(100)
 // A policy outliving its budget has no counter to repair and nothing to
 // charge: the same skip the flag-recompute path takes.
 func TestApplyChargeSkipsBudgetThatNoLongerExists(t *testing.T) {
-	h := NewEventsHandler(&fakeStore{getBudgetErr: sql.ErrNoRows}, newFakeKV(0))
+	h := NewEventsHandler(&fakeStore{getBudgetErr: sql.ErrNoRows}, newFakeKV(0), false)
 	kv := h.kvStore.(*fakeKV)
 	kv.missing = true
 

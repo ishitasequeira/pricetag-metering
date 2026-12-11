@@ -22,9 +22,15 @@ func New(cfg *config.Config, s store.Store, kv store.KeyStore, renewer *balance.
 	// Scraped by Prometheus, not proxied through Praxis: no tenant scope.
 	r.GET("/metrics", gin.WrapH(promhttp.Handler()))
 
-	v1 := r.Group("/api/v1",
+	mgmtMiddleware := []gin.HandlerFunc{
 		handler.RequireTenant(),
-		handler.ForwardedIdentity(cfg.UserHeader, cfg.GroupsHeader, cfg.OrganizationHeader))
+		handler.ForwardedIdentity(cfg.UserHeader, cfg.GroupsHeader, cfg.OrganizationHeader),
+	}
+	if cfg.Auth.Enabled {
+		mgmtMiddleware = append([]gin.HandlerFunc{handler.RequireAuth(cfg.Auth.Token())}, mgmtMiddleware...)
+	}
+
+	v1 := r.Group("/api/v1", mgmtMiddleware...)
 
 	rates := handler.NewRatesHandler(s)
 	v1.GET("/rates", rates.List)
@@ -72,11 +78,15 @@ func New(cfg *config.Config, s store.Store, kv store.KeyStore, renewer *balance.
 
 	// Ingest is machine-to-machine — Praxis (the gateway) emits usage
 	// events, possibly via an OTEL Collector that forwards no management
-	// headers — so it sits OUTSIDE the tenant-scoped group: the tenant is
-	// the event payload's identity.tenant, not the X-Tenant header the
-	// management APIs require. See the tenant note in the ingest handler.
-	events := handler.NewEventsHandler(s, kv)
-	r.POST("/api/v1/events", events.Ingest)
+	// headers — so it sits OUTSIDE the tenant-scoped group. When auth is
+	// enabled, the caller presents a bearer token and an X-Tenant header;
+	// the handler validates that the event's identity.tenant matches.
+	events := handler.NewEventsHandler(s, kv, cfg.Auth.Enabled)
+	ingestMiddleware := []gin.HandlerFunc{}
+	if cfg.Auth.Enabled {
+		ingestMiddleware = append(ingestMiddleware, handler.RequireAuth(cfg.Auth.Token()), handler.RequireTenant())
+	}
+	r.POST("/api/v1/events", append(ingestMiddleware, events.Ingest)...)
 
 	return &Server{engine: r, cfg: cfg}
 }

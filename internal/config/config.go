@@ -6,6 +6,7 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"gopkg.in/yaml.v3"
@@ -36,7 +37,21 @@ type Config struct {
 	// /my/utilization scoping. Defaults to X-MaaS-Organization-ID, the
 	// MaaS forwarded-identity convention.
 	OrganizationHeader string `yaml:"organizationHeader"`
+	Auth               AuthConfig `yaml:"auth"`
 }
+
+type AuthConfig struct {
+	// Enabled gates bearer-token authentication on management and ingest
+	// APIs. When false (the default) the service trusts headers as before.
+	Enabled bool `yaml:"enabled"`
+	// TokenFile is the path to a file containing the expected bearer
+	// token (one line, trailing newline stripped). Mounted from a K8s
+	// Secret in production. Required when Enabled is true.
+	TokenFile string `yaml:"tokenFile"`
+	token     string
+}
+
+func (a *AuthConfig) Token() string { return a.token }
 
 type CatalogConfig struct {
 	File     string `yaml:"file"`
@@ -113,6 +128,28 @@ func Load(dir string) (*Config, error) {
 	if cfg.Redis.URL == "" {
 		return nil, errors.New("redis.url is required")
 	}
+	if cfg.Auth.Enabled {
+		if cfg.Auth.TokenFile == "" {
+			return nil, errors.New("auth.tokenFile is required when auth.enabled is true")
+		}
+		token, err := loadToken(cfg.Auth.TokenFile)
+		if err != nil {
+			return nil, fmt.Errorf("loading auth token: %w", err)
+		}
+		cfg.Auth.token = token
+	}
 
 	return cfg, nil
+}
+
+func loadToken(path string) (string, error) {
+	data, err := os.ReadFile(path)
+	if err != nil {
+		return "", fmt.Errorf("reading token file %s: %w", path, err)
+	}
+	token := strings.TrimSpace(string(data))
+	if token == "" {
+		return "", fmt.Errorf("token file %s is empty", path)
+	}
+	return token, nil
 }
