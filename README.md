@@ -38,6 +38,21 @@ it converges an existing schema in place and records the version. A failed or
 interrupted migration stops startup rather than serving a partially applied
 schema; the version stays marked dirty until an operator repairs it.
 
+## Authentication
+
+The service supports optional bearer-token authentication. When disabled (the default), the service behaves as before — only `X-Tenant` is required.
+
+**To enable:**
+
+1. Generate a random token: `openssl rand -base64 32`
+2. Store it in a Kubernetes Secret and mount as a file (e.g. `/etc/metering/secrets/auth-token`)
+3. Set `auth.enabled: true` and `auth.tokenFile: /etc/metering/secrets/auth-token` in the config
+
+When enabled:
+- All `/api/v1/*` endpoints require `Authorization: Bearer <token>`
+- Ingest (`/api/v1/events`) additionally requires `X-Tenant` to match the event payload's `data.identity.tenant`; a mismatch returns `403`
+- `/health` and `/metrics` remain unauthenticated
+
 ## REST API
 
 All management endpoints require the `X-Tenant` header.

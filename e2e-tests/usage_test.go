@@ -987,6 +987,9 @@ func TestBudgetUtilization(t *testing.T) {
 // sits outside the tenant-scoped group: an event carries its tenant in
 // the payload and needs no X-Tenant header.
 func TestEventsIngest_NoTenantHeader(t *testing.T) {
+	if authToken() != "" {
+		t.Skip("auth enabled: ingest requires X-Tenant when authenticated")
+	}
 	cleanup()
 
 	rate := map[string]any{

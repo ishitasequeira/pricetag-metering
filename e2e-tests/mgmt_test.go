@@ -23,6 +23,16 @@ func baseURL() string {
 	return defaultBaseURL
 }
 
+func authToken() string {
+	return os.Getenv("METERING_AUTH_TOKEN")
+}
+
+func setAuth(req *http.Request) {
+	if tok := authToken(); tok != "" {
+		req.Header.Set("Authorization", "Bearer "+tok)
+	}
+}
+
 func TestMain(m *testing.M) {
 	cleanup()
 	code := m.Run()
@@ -48,6 +58,7 @@ func cleanup() {
 func cleanupUsage() {
 	req, _ := http.NewRequest("DELETE", baseURL()+"/api/v1/usage", nil)
 	req.Header.Set("X-Tenant", tenant)
+	setAuth(req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		log.Printf("cleanup usage: %v (is the service running with --debug?)", err)
@@ -68,6 +79,7 @@ func cleanupResource(path string) {
 	req, _ := http.NewRequest("GET", baseURL()+path+"?limit=1000", nil)
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Tenant", tenant)
+	setAuth(req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		log.Printf("cleanup %s: %v", path, err)
@@ -88,6 +100,7 @@ func cleanupResource(path string) {
 		id := item.(map[string]any)["metadata"].(map[string]any)["id"].(string)
 		req, _ := http.NewRequest("DELETE", baseURL()+path+"/"+id, nil)
 		req.Header.Set("X-Tenant", tenant)
+		setAuth(req)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			log.Printf("cleanup %s/%s: %v", path, id, err)
@@ -121,6 +134,7 @@ func doRequestTenant(t *testing.T, method, path string, body any, tenantID strin
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Tenant", tenantID)
+	setAuth(req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, path, err)
@@ -144,6 +158,7 @@ func doRequestWithHeaders(t *testing.T, method, path string, body any, headers m
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Tenant", tenant)
+	setAuth(req)
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}

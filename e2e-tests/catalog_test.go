@@ -80,6 +80,7 @@ func TestCatalogImport(t *testing.T) {
 		req, _ := http.NewRequest(http.MethodPost, baseURL()+"/api/v1/rates", bytes.NewReader([]byte(rateBody)))
 		req.Header.Set("Content-Type", "application/json")
 		req.Header.Set("X-Tenant", tenant)
+		setAuth(req)
 		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatalf("create rate: %v", err)
@@ -107,6 +108,7 @@ func TestCatalogImport(t *testing.T) {
 		// by design and stay.
 		del, _ := http.NewRequest(http.MethodDelete, baseURL()+"/api/v1/rates/"+created.Metadata.ID, nil)
 		del.Header.Set("X-Tenant", tenant)
+		setAuth(del)
 		if dresp, derr := http.DefaultClient.Do(del); derr != nil || dresp.StatusCode != http.StatusNoContent {
 			t.Errorf("cleanup rate: err=%v status=%v", derr, dresp)
 		} else {
@@ -119,6 +121,7 @@ func listCatalogRates(t *testing.T, query string) api.Listing[api.ResourceCatalo
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodGet, baseURL()+"/api/v1/catalog-rates?"+query, nil)
 	req.Header.Set("X-Tenant", tenant)
+	setAuth(req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("list catalog rates: %v", err)
@@ -139,6 +142,7 @@ func getCatalogRate(t *testing.T, id string) api.ResourceCatalogRate {
 	t.Helper()
 	req, _ := http.NewRequest(http.MethodGet, baseURL()+"/api/v1/catalog-rates/"+id, nil)
 	req.Header.Set("X-Tenant", tenant)
+	setAuth(req)
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatalf("get catalog rate: %v", err)

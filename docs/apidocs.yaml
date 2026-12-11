@@ -31,6 +31,7 @@ tags:
 paths:
   /health:
     get:
+      security: []
       tags: [Health]
       summary: Service liveness and renewal loop status
       description: |
@@ -64,6 +65,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RateListing"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -126,6 +129,8 @@ paths:
                 $ref: "#/components/schemas/RateResource"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -146,6 +151,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/RateResource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -172,6 +179,8 @@ paths:
                 $ref: "#/components/schemas/RateResource"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -185,6 +194,8 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -223,6 +234,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/CatalogRateListing"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -243,6 +256,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ResourceCatalogRate"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -264,6 +279,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BudgetListing"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -303,6 +320,8 @@ paths:
                 $ref: "#/components/schemas/BudgetResource"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -323,6 +342,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BudgetResource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -349,6 +370,8 @@ paths:
                 $ref: "#/components/schemas/BudgetResource"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -362,6 +385,8 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -392,6 +417,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BudgetUtilization"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -415,6 +442,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BudgetPolicyListing"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -479,6 +508,8 @@ paths:
                 $ref: "#/components/schemas/BudgetPolicyResource"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -499,6 +530,8 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/BudgetPolicyResource"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -523,6 +556,8 @@ paths:
                 $ref: "#/components/schemas/BudgetPolicyResource"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "404":
@@ -536,6 +571,8 @@ paths:
       responses:
         "204":
           description: Deleted
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -727,6 +764,8 @@ paths:
                 $ref: "#/components/schemas/UsageResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
     delete:
@@ -749,6 +788,8 @@ paths:
                   deleted:
                     type: integer
                     format: int64
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -872,6 +913,8 @@ paths:
                 $ref: "#/components/schemas/UsageResult"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
 
@@ -918,6 +961,8 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/BudgetUtilization"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -960,6 +1005,8 @@ paths:
                       $ref: "#/components/schemas/BudgetUtilization"
         "400":
           $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/MissingTenant"
         "500":
@@ -977,12 +1024,13 @@ paths:
         recomputes admission flags.
 
         Unlike the management APIs, ingest is machine-to-machine — called
-        by the gateway (Praxis), possibly via an OTEL Collector that
-        forwards no management headers — so it requires no `X-Tenant`
-        header: the tenant is the payload's `data.identity.tenant`, which
-        is required (as is `data.identity.user`). When service
-        authentication lands, the caller's identity — not the payload —
-        will bound which tenants an emitter may write.
+        by the gateway (Praxis), possibly via an OTEL Collector. When
+        authentication is enabled (`auth.enabled: true`), the caller must
+        present a bearer token and an `X-Tenant` header; the event's
+        `data.identity.tenant` must match the header — a mismatch returns
+        403. When authentication is disabled, the tenant is taken from the
+        payload's `data.identity.tenant` (required, as is
+        `data.identity.user`).
 
         Delivery is idempotent on the CloudEvent `id`: a redelivered
         event never charges twice, and a partially settled event completes
@@ -1041,6 +1089,16 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          description: |
+            Event tenant does not match the authenticated caller's tenant
+            (the `X-Tenant` header). Only returned when auth is enabled.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
         "500":
           $ref: "#/components/responses/Internal"
 
@@ -1083,6 +1141,15 @@ components:
       description: Page offset. Negative values fall back to 0.
 
   responses:
+    Unauthorized:
+      description: Missing or invalid bearer token (when auth is enabled)
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+          example:
+            code: unauthorized
+            message: missing or malformed Authorization header
     MissingTenant:
       description: Missing X-Tenant header
       content:
@@ -1688,3 +1755,16 @@ components:
             `group_by=attr:<name>`. Never matched against rates, never
             admission-keyed, never charged: attributes do not influence
             enforcement in any way.
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      description: |
+        A shared bearer token loaded from `auth.tokenFile` in the service
+        config. When `auth.enabled` is true, every `/api/v1` request —
+        management and ingest — must carry this token. For ingest, the
+        event's `data.identity.tenant` must also match the `X-Tenant`
+        header (tenant binding).
+
+security:
+  - BearerAuth: []
