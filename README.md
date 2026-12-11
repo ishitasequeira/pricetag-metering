@@ -22,6 +22,21 @@ A library crate that Praxis (the AI Gateway proxy) links to read admission flags
 - Fold every identity level's flag (user, groups, organization, tenant) most restrictively: `deny` beats `over` beats `allow`
 - Return the folded admission state to Praxis for enforcement
 
+## Authentication
+
+The service supports optional bearer-token authentication. When disabled (the default), the service behaves as before — only `X-Tenant` is required.
+
+**To enable:**
+
+1. Generate a random token: `openssl rand -base64 32`
+2. Store it in a Kubernetes Secret and mount as a file (e.g. `/etc/metering/secrets/auth-token`)
+3. Set `auth.enabled: true` and `auth.tokenFile: /etc/metering/secrets/auth-token` in the config
+
+When enabled:
+- All `/api/v1/*` endpoints require `Authorization: Bearer <token>`
+- Ingest (`/api/v1/events`) additionally requires `X-Tenant` to match the event payload's `data.identity.tenant`; a mismatch returns `403`
+- `/health` and `/metrics` remain unauthenticated
+
 ## REST API
 
 All management endpoints require the `X-Tenant` header.

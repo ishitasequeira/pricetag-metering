@@ -13,6 +13,10 @@ data:
     groupsHeader: X-MaaS-Group
     organizationHeader: X-MaaS-Organization-ID
 
+    auth:
+      enabled: false
+      # tokenFile: /etc/metering/secrets/auth-token
+
     tls:
       certFile: ""
       keyFile: ""
