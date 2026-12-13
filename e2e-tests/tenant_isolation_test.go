@@ -73,10 +73,15 @@ func TestTenantIsolation_RatesCRUD(t *testing.T) {
 	}
 	resp.Body.Close()
 
-	// Tenant B cannot delete tenant A's rate.
+	// Tenant B's delete returns 204 (idempotent) but must not actually
+	// remove tenant A's rate. RHAI-151476 tracks tightening this to 404.
 	resp = doRequestTenant(t, "DELETE", "/api/v1/rates/"+rateID, nil, tenantB)
-	if resp.StatusCode == http.StatusNoContent {
-		t.Fatal("tenant B deleted tenant A's rate")
+	resp.Body.Close()
+
+	// Verify tenant A's rate still exists after tenant B's delete attempt.
+	resp = doRequest(t, "GET", "/api/v1/rates/"+rateID, nil)
+	if resp.StatusCode != http.StatusOK {
+		t.Fatalf("tenant A's rate disappeared after tenant B delete: status %d", resp.StatusCode)
 	}
 	resp.Body.Close()
 }
