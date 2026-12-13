@@ -100,6 +100,7 @@ CREATE TABLE IF NOT EXISTS usage (
 CREATE TABLE IF NOT EXISTS usage_charges (
     id                 BIGSERIAL PRIMARY KEY,
     usage_id           BIGINT NOT NULL REFERENCES usage(id) ON DELETE CASCADE,
+    tenant_id          TEXT NOT NULL,
     budget_ref         TEXT NOT NULL,
     rate_ref           TEXT NOT NULL DEFAULT '',
     bu_cost            BIGINT NOT NULL,
@@ -108,6 +109,7 @@ CREATE TABLE IF NOT EXISTS usage_charges (
 );
 
 CREATE INDEX IF NOT EXISTS idx_usage_charges_budget ON usage_charges (budget_ref);
+CREATE INDEX IF NOT EXISTS idx_usage_charges_tenant_budget ON usage_charges (tenant_id, budget_ref);
 CREATE INDEX IF NOT EXISTS idx_usage_tenant_timestamp ON usage (tenant_id, "timestamp");
 CREATE INDEX IF NOT EXISTS idx_usage_identity ON usage USING GIN (identity);
 

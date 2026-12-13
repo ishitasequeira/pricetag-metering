@@ -847,7 +847,7 @@ func (s *PGStore) ListChargeTargets(ctx context.Context, tenantID, budgetID stri
 	rows, err := s.db.QueryContext(ctx,
 		`SELECT DISTINCT u.identity, u.resource
 		 FROM usage u JOIN usage_charges c ON c.usage_id = u.id
-		 WHERE u.tenant_id = $1 AND c.budget_ref = $2`,
+		 WHERE c.tenant_id = $1 AND c.budget_ref = $2`,
 		tenantID, budgetID)
 	if err != nil {
 		return nil, err
@@ -937,8 +937,8 @@ func (s *PGStore) SettleUsage(ctx context.Context, record *store.UsageRecord, ch
 		    DO UPDATE SET event_id = EXCLUDED.event_id
 		    RETURNING id
 		)
-		INSERT INTO usage_charges (usage_id, budget_ref, rate_ref, bu_cost, bu_cost_breakdown)
-		SELECT u.id, b.ref, b.rate_ref, b.cost, b.breakdown::jsonb
+		INSERT INTO usage_charges (usage_id, tenant_id, budget_ref, rate_ref, bu_cost, bu_cost_breakdown)
+		SELECT u.id, $1, b.ref, b.rate_ref, b.cost, b.breakdown::jsonb
 		FROM u, unnest($9::text[], $10::text[], $11::bigint[], $12::text[]) AS b(ref, rate_ref, cost, breakdown)
 		ON CONFLICT (usage_id, budget_ref) DO NOTHING
 		RETURNING budget_ref`,
@@ -1121,11 +1121,11 @@ func (p *usageQueryPlan) outerSelect() []string {
 // case rows become (event x charge).
 func (p *usageQueryPlan) fromClause() string {
 	if p.byCharge {
-		return " FROM usage u LEFT JOIN usage_charges c ON c.usage_id = u.id"
+		return " FROM usage u LEFT JOIN usage_charges c ON c.usage_id = u.id AND c.tenant_id = u.tenant_id"
 	}
 	return " FROM usage u" +
 		" LEFT JOIN (SELECT usage_id, sum(bu_cost) AS cost, jsonb_sum_agg(bu_cost_breakdown) AS breakdown" +
-		" FROM usage_charges GROUP BY usage_id) c" +
+		" FROM usage_charges WHERE tenant_id = $1 GROUP BY usage_id) c" +
 		" ON c.usage_id = u.id"
 }
 
@@ -1358,7 +1358,7 @@ func sumBudgetCharges(ctx context.Context, q querier, tenantID, budgetID string,
 	err := q.QueryRowContext(ctx,
 		`SELECT COALESCE(sum(c.bu_cost), 0)
 		 FROM usage_charges c JOIN usage u ON u.id = c.usage_id
-		 WHERE u.tenant_id = $1 AND c.budget_ref = $2
+		 WHERE c.tenant_id = $1 AND c.budget_ref = $2
 		   AND u."timestamp" >= $3 AND u."timestamp" < $4`,
 		tenantID, budgetID, from, to).Scan(&sum)
 	return sum, err
@@ -1376,7 +1376,7 @@ func (s *PGStore) SumBudgetChargesForUser(ctx context.Context, tenantID, budgetI
 	err := s.db.QueryRowContext(ctx,
 		`SELECT COALESCE(sum(c.bu_cost), 0)
 		 FROM usage_charges c JOIN usage u ON u.id = c.usage_id
-		 WHERE u.tenant_id = $1 AND c.budget_ref = $2
+		 WHERE c.tenant_id = $1 AND c.budget_ref = $2
 		   AND u."timestamp" >= $3 AND u."timestamp" < $4
 		   AND u.identity->>'user' = $5`,
 		tenantID, budgetID, from, to, user).Scan(&sum)
