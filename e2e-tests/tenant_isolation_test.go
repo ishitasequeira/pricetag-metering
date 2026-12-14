@@ -160,18 +160,25 @@ func TestTenantIsolation_UsageCharges(t *testing.T) {
 	setupTenant(tenant)
 	setupTenant(tenantB)
 
+	// Unique prefix per run so repeated executions don't collide with
+	// events already settled in the database. The model name is also
+	// unique so usage queries can filter to this run's data only.
+	run := fmt.Sprintf("%d", time.Now().UnixNano())
+	model := "iso-model-" + run
+
 	// Ingest 5 events under tenant A.
 	for i := range 5 {
+		eid := fmt.Sprintf("iso-a-%s-%d", run, i)
 		event := map[string]any{
 			"specversion": "1.0",
-			"id":          fmt.Sprintf("iso-a-%d", i),
+			"id":          eid,
 			"source":      "praxis/e2e",
 			"type":        "io.opendatahub.aigateway.usage.v1",
 			"time":        time.Now().UTC().Format(time.RFC3339),
 			"data": map[string]any{
-				"request_id": fmt.Sprintf("iso-a-%d", i),
+				"request_id": eid,
 				"identity":   map[string]any{"user": "alice", "tenant": tenant},
-				"resource":   map[string]string{"model": "iso-model"},
+				"resource":   map[string]string{"model": model},
 				"usage":      map[string]int64{"input_tokens": 100},
 			},
 		}
@@ -181,16 +188,17 @@ func TestTenantIsolation_UsageCharges(t *testing.T) {
 
 	// Ingest 3 events under tenant B.
 	for i := range 3 {
+		eid := fmt.Sprintf("iso-b-%s-%d", run, i)
 		event := map[string]any{
 			"specversion": "1.0",
-			"id":          fmt.Sprintf("iso-b-%d", i),
+			"id":          eid,
 			"source":      "praxis/e2e",
 			"type":        "io.opendatahub.aigateway.usage.v1",
 			"time":        time.Now().UTC().Format(time.RFC3339),
 			"data": map[string]any{
-				"request_id": fmt.Sprintf("iso-b-%d", i),
+				"request_id": eid,
 				"identity":   map[string]any{"user": "bob", "tenant": tenantB},
-				"resource":   map[string]string{"model": "iso-model"},
+				"resource":   map[string]string{"model": model},
 				"usage":      map[string]int64{"input_tokens": 200},
 			},
 		}
@@ -199,7 +207,7 @@ func TestTenantIsolation_UsageCharges(t *testing.T) {
 	}
 
 	// Tenant A's usage query must see exactly 5 requests.
-	resp := doRequestTenant(t, "GET", "/api/v1/usage?range=24h", nil, tenant)
+	resp := doRequestTenant(t, "GET", "/api/v1/usage?range=24h&model="+model, nil, tenant)
 	requireStatus(t, resp, http.StatusOK)
 	var resultA map[string]any
 	json.Unmarshal(readBody(t, resp), &resultA)
@@ -213,7 +221,7 @@ func TestTenantIsolation_UsageCharges(t *testing.T) {
 	}
 
 	// Tenant B's usage query must see exactly 3 requests.
-	resp = doRequestTenant(t, "GET", "/api/v1/usage?range=24h", nil, tenantB)
+	resp = doRequestTenant(t, "GET", "/api/v1/usage?range=24h&model="+model, nil, tenantB)
 	requireStatus(t, resp, http.StatusOK)
 	var resultB map[string]any
 	json.Unmarshal(readBody(t, resp), &resultB)
