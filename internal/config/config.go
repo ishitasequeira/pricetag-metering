@@ -36,7 +36,7 @@ type Config struct {
 	// the organization MaaS authenticated upstream). It feeds the
 	// /my/utilization scoping. Defaults to X-MaaS-Organization-ID, the
 	// MaaS forwarded-identity convention.
-	OrganizationHeader string `yaml:"organizationHeader"`
+	OrganizationHeader string     `yaml:"organizationHeader"`
 	Auth               AuthConfig `yaml:"auth"`
 }
 
