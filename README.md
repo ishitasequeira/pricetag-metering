@@ -143,6 +143,7 @@ the service's embedded migrations at startup, the same path production
 takes:
 
 ```bash
+mkdir -p .local
 cp deploy/local-config.yaml.example .local/config.yaml
 make e2e-up      # postgres (empty metering db + role) and redis
 make run         # service: connects, migrates, serves on :8080
