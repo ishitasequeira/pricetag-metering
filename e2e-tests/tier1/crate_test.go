@@ -29,10 +29,10 @@ func TestAdmissionCrate_SoftOverage(t *testing.T) {
 }
 
 func TestAdmissionCrate_UserFlagBeatsTenantFlag(t *testing.T) {
-	// Alice has a small user-level budget under a large harness.Tenant budget. Her
-	// user flag is deny while the harness.Tenant flag is allow: the crate must fold
-	// her user deny over the harness.Tenant allow, while Bob (no user flag) falls
-	// through to the harness.Tenant allow.
+	// Alice has a small user-level budget under a large tenant budget. Her
+	// user flag is deny while the tenant flag is allow: the crate must fold
+	// her user deny over the tenant allow, while Bob (no user flag) falls
+	// through to the tenant allow.
 	at := harness.NewAdmissionTest(t, "crate-specificity", harness.BudgetSpec{Limit: 10000})
 
 	resp := harness.DoRequest(t, "POST", "/api/v1/budgets", map[string]any{
@@ -54,7 +54,7 @@ func TestAdmissionCrate_UserFlagBeatsTenantFlag(t *testing.T) {
 	})
 	harness.RequireStatus(t, resp, http.StatusCreated)
 
-	at.Ingest(t, "evt-crate-spec-001", 200) // cost 600: alice -500, harness.Tenant 9400
+	at.Ingest(t, "evt-crate-spec-001", 200) // cost 600: alice -500, tenant 9400
 	at.ExpectFlagFor(t, "user", "alice", "deny")
 	at.ExpectFlagFor(t, "tenant", harness.Tenant, "allow")
 

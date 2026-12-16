@@ -59,8 +59,8 @@ func TestAdmission_SoftOverage(t *testing.T) {
 }
 
 func TestAdmission_MultiBudgetFold(t *testing.T) {
-	// Two budgets charge the same events through two harness.Tenant-level policies
-	// on the same model. Both exhaust; the shared (harness.Tenant, resource) flag
+	// Two budgets charge the same events through two tenant-level policies
+	// on the same model. Both exhaust; the shared (tenant, resource) flag
 	// must fold to the hard budget's deny, not the soft budget's over.
 	at := harness.NewAdmissionTest(t, "admission-fold",
 		harness.BudgetSpec{Limit: 100},                            // hard
@@ -125,10 +125,10 @@ func TestAdmission_ZeroCost(t *testing.T) {
 
 func TestAdmission_MostSpecificWins(t *testing.T) {
 	// Alice has a direct user policy (small, hard budget) on top of a
-	// harness.Tenant-wide policy (large budget). Her user flag is the answer for
-	// her; the harness.Tenant flag is written separately for users without one.
+	// tenant-wide policy (large budget). Her user flag is the answer for
+	// her; the tenant flag is written separately for users without one.
 	at := harness.NewAdmissionTest(t, "admission-specificity",
-		harness.BudgetSpec{Limit: 10000}, // harness.Tenant-level, stays healthy
+		harness.BudgetSpec{Limit: 10000}, // tenant-level, stays healthy
 	)
 
 	// Add a user-level policy with its own small budget on the same model.
@@ -152,7 +152,7 @@ func TestAdmission_MostSpecificWins(t *testing.T) {
 	harness.RequireStatus(t, resp, http.StatusCreated)
 
 	// Alice's event charges both budgets; her user budget exhausts, so her
-	// user flag is deny while the harness.Tenant flag stays allow.
+	// user flag is deny while the tenant flag stays allow.
 	at.Ingest(t, "evt-spec-001", 200) // cost 600
 	aliceKey := admission.BuildBalanceKey(harness.Tenant, aliceBudget)
 	if got := harness.RedisGet(t, at.Client, aliceKey); got != "-500" {
@@ -163,7 +163,7 @@ func TestAdmission_MostSpecificWins(t *testing.T) {
 	at.ExpectFlagFor(t, "tenant", harness.Tenant, "allow")
 
 	// Bob has no user policy: no user flag is written for him, and the
-	// harness.Tenant flag governs him at read time (crate falls through).
+	// tenant flag governs him at read time (crate falls through).
 	at.IngestAs(t, "evt-spec-002", map[string]any{"user": "bob", "tenant": harness.Tenant}, 10)
 	at.ExpectFlagAbsent(t, "user", "bob")
 	at.ExpectFlagFor(t, "tenant", harness.Tenant, "allow")

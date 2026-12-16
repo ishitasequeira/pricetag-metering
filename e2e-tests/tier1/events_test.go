@@ -44,7 +44,7 @@ func TestEvents_Ingest100(t *testing.T) {
 	budgetID := budgetCreated["metadata"].(map[string]any)["id"].(string)
 	t.Logf("created budget id=%s", budgetID)
 
-	// Create a harness.Tenant-level policy so all events match
+	// Create a tenant-level policy so all events match
 	policy := map[string]any{
 		"budget_ref":     budgetID,
 		"rate_ref":       rateID,

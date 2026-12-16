@@ -98,16 +98,16 @@ func TestTenantIsolation(t *testing.T) {
 	json.Unmarshal(harness.ReadBody(t, resp), &created)
 	id := created["metadata"].(map[string]any)["id"].(string)
 
-	// Try to fetch from a different harness.Tenant
+	// Try to fetch from a different tenant
 	req, _ := http.NewRequest("GET", harness.BaseURL()+fmt.Sprintf("/api/v1/rates/%s", id), nil)
-	req.Header.Set("X-Tenant", "other-harness.Tenant")
+	req.Header.Set("X-Tenant", "other-tenant")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("expected 404 for different harness.Tenant, got %d", resp.StatusCode)
+		t.Fatalf("expected 404 for different tenant, got %d", resp.StatusCode)
 	}
 }
 
@@ -142,7 +142,7 @@ func TestEventsIngest_NoTenantHeader(t *testing.T) {
 	harness.RequireStatus(t, resp, http.StatusCreated)
 	resp.Body.Close()
 
-	// No X-Tenant header on the ingest call — the payload's harness.Tenant stands
+	// No X-Tenant header on the ingest call — the payload's tenant stands
 	// alone.
 	body, err := json.Marshal(map[string]any{
 		"specversion": "1.0",
@@ -167,15 +167,15 @@ func TestEventsIngest_NoTenantHeader(t *testing.T) {
 	req.Header.Set("Content-Type", "application/json")
 	raw, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("post event without harness.Tenant header: %v", err)
+		t.Fatalf("post event without X-Tenant header: %v", err)
 	}
 	defer raw.Body.Close()
 	if raw.StatusCode != http.StatusNoContent {
 		t.Fatalf("expected 204 ingesting without X-Tenant, got %d", raw.StatusCode)
 	}
 
-	// The event landed under the payload harness.Tenant: visible through the
-	// harness.Tenant-scoped usage query (which does send the header).
+	// The event landed under the payload tenant: visible through the
+	// tenant-scoped usage query (which does send the header).
 	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&group_by=model", nil)
 	harness.RequireStatus(t, resp, http.StatusOK)
 	var result map[string]any
@@ -188,7 +188,7 @@ func TestEventsIngest_NoTenantHeader(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("event ingested without X-Tenant not visible under its payload harness.Tenant: %v", result["data"])
+		t.Fatalf("event ingested without X-Tenant not visible under its payload tenant: %v", result["data"])
 	}
 }
 

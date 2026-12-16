@@ -286,7 +286,7 @@ func TestBudgetUtilization(t *testing.T) {
 	policyFor(t, "e2e-utilization-over", nil)
 	policyFor(t, "e2e-utilization-deduct", map[string]any{"deduct_overage": true})
 
-	// All three budgets have harness.Tenant-wide policies, so both events charge
+	// All three budgets have tenant-wide policies, so both events charge
 	// all of them — the overlapping-budget semantics. The back-dated
 	// third event (20 days ago) lands before the healthy and over
 	// anchors, so it never touches those two.
@@ -365,7 +365,7 @@ func TestBudgetUtilization(t *testing.T) {
 
 // Ingest is machine-to-machine (Praxis emits, possibly via an OTEL
 // Collector that forwards no management headers), so the events route
-// sits outside the harness.Tenant-scoped group: an event carries its harness.Tenant in
+// sits outside the tenant-scoped group: an event carries its tenant in
 // the payload and needs no X-Tenant header.
 
 func TestUsageAttributes(t *testing.T) {
@@ -505,7 +505,7 @@ func TestUsageAttributes(t *testing.T) {
 }
 
 // The utilization collections: /utilization projects every budget in the
-// harness.Tenant (admin), /my/utilization projects the budgets governing the
+// tenant (admin), /my/utilization projects the budgets governing the
 // caller (self-scoped, no admin role) — with the caller's own spend
 // within each budget alongside the budget's total.
 
@@ -543,7 +543,7 @@ func TestUtilizationCollections(t *testing.T) {
 		return id
 	}
 	budgetIDFor(t, "e2e-uc-alice", "user", "alice", 1000)
-	budgetIDFor(t, "e2e-uc-harness.Tenant", "tenant", harness.Tenant, 5000)
+	budgetIDFor(t, "e2e-uc-tenant", "tenant", harness.Tenant, 5000)
 	budgetIDFor(t, "e2e-uc-bob", "user", "bob", 500)
 	budgetIDFor(t, "e2e-uc-group", "group", "ml-team", 800)
 	budgetIDFor(t, "e2e-uc-org", "organization", "research", 2000)
@@ -585,7 +585,7 @@ func TestUtilizationCollections(t *testing.T) {
 		return out
 	}
 
-	// --- Admin: every budget in the harness.Tenant, projected.
+	// --- Admin: every budget in the tenant, projected.
 	resp = harness.DoRequest(t, "GET", "/api/v1/utilization", nil)
 	harness.RequireStatus(t, resp, http.StatusOK)
 	admin := utilizationOf(harness.ReadBody(t, resp))
@@ -595,7 +595,7 @@ func TestUtilizationCollections(t *testing.T) {
 	if got := admin["e2e-uc-alice"]["spent"].(float64); got != 200 {
 		t.Fatalf("alice budget spent: got %v, want 200", got)
 	}
-	if got := admin["e2e-uc-harness.Tenant"]["spent"].(float64); got != 300 {
+	if got := admin["e2e-uc-tenant"]["spent"].(float64); got != 300 {
 		t.Fatalf("tenant budget spent (alice+bob): got %v, want 300", got)
 	}
 	if got := admin["e2e-uc-group"]["spent"].(float64); got != 200 {
@@ -609,7 +609,7 @@ func TestUtilizationCollections(t *testing.T) {
 	}
 
 	// --- Self-scoped without forwarded groups: alice sees her budget and
-	// the harness.Tenant budget — not bob's, not the group's — with her own spend
+	// the tenant budget — not bob's, not the group's — with her own spend
 	// alongside each total.
 	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
 		map[string]string{"X-MaaS-Username": "alice"})
@@ -627,10 +627,10 @@ func TestUtilizationCollections(t *testing.T) {
 	if got := mine["e2e-uc-alice"]["my_spent"].(float64); got != 200 {
 		t.Fatalf("alice my_spent on personal budget: got %v, want 200", got)
 	}
-	if got := mine["e2e-uc-harness.Tenant"]["my_spent"].(float64); got != 200 {
+	if got := mine["e2e-uc-tenant"]["my_spent"].(float64); got != 200 {
 		t.Fatalf("alice my_spent on harness.Tenant budget: got %v, want 200", got)
 	}
-	if got := mine["e2e-uc-harness.Tenant"]["spent"].(float64); got != 300 {
+	if got := mine["e2e-uc-tenant"]["spent"].(float64); got != 300 {
 		t.Fatalf("tenant budget total from alice's view: got %v, want 300 (everyone's)", got)
 	}
 
@@ -666,7 +666,7 @@ func TestUtilizationCollections(t *testing.T) {
 		t.Fatalf("alice my_spent on org budget: got %v, want 200", got)
 	}
 
-	// --- A user with no personal budget still sees the harness.Tenant budget,
+	// --- A user with no personal budget still sees the tenant budget,
 	// with my_spent 0 (present, not omitted — 0 is an answer). Group
 	// membership without matching spend: my_spent 0 on the group pot.
 	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
@@ -676,7 +676,7 @@ func TestUtilizationCollections(t *testing.T) {
 	if len(carol) != 2 {
 		t.Fatalf("carol utilization: expected 2 budgets (harness.Tenant + group), got %d (%v)", len(carol), carol)
 	}
-	if got, has := carol["e2e-uc-harness.Tenant"]["my_spent"].(float64); !has || got != 0 {
+	if got, has := carol["e2e-uc-tenant"]["my_spent"].(float64); !has || got != 0 {
 		t.Fatalf("carol my_spent on harness.Tenant budget: got %v has=%v, want 0 present", got, has)
 	}
 	if got, has := carol["e2e-uc-group"]["my_spent"].(float64); !has || got != 0 {
@@ -684,7 +684,7 @@ func TestUtilizationCollections(t *testing.T) {
 	}
 
 	// --- No forwarded identity: a self-scoped endpoint must fail, not
-	// silently widen to the harness.Tenant.
+	// silently widen to the tenant.
 	resp = harness.DoRequest(t, "GET", "/api/v1/my/utilization", nil)
 	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
