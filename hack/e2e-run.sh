@@ -26,7 +26,7 @@ cd "$repo_root"
 
 export METERING_SERVICE_URL="${METERING_SERVICE_URL:-http://localhost:8080}"
 
-work_dir="$(mktemp -d -t metering-e2e)"
+work_dir="$(mktemp -d "${TMPDIR:-/tmp}/metering-e2e.XXXXXX")"
 service_pid=""
 
 cleanup() {
