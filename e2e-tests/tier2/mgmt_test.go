@@ -1,14 +1,11 @@
-package e2e_test
+package tier2
 
 import (
 	"encoding/json"
-	"fmt"
 	"github.com/opendatahub-io/ai-metering-service/e2e-tests/internal/harness"
 	"net/http"
 	"testing"
 )
-
-// --- Rates ---
 
 func TestRates_CRUD(t *testing.T) {
 	// The forwarded proxy identity is recorded as the mutation's actor —
@@ -367,63 +364,3 @@ func TestBudgetPolicies_SoftOverage(t *testing.T) {
 }
 
 // --- Tenant header ---
-
-func TestMissingTenantHeader(t *testing.T) {
-	req, err := http.NewRequest("GET", harness.BaseURL()+"/api/v1/rates", nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusForbidden {
-		t.Fatalf("expected 403 without X-Tenant header, got %d", resp.StatusCode)
-	}
-}
-
-// --- Health ---
-
-func TestHealth(t *testing.T) {
-	resp, err := http.Get(harness.BaseURL() + "/health")
-	if err != nil {
-		t.Fatalf("health check failed: %v", err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 from /health, got %d", resp.StatusCode)
-	}
-}
-
-// --- Tenant isolation ---
-
-func TestTenantIsolation(t *testing.T) {
-	rate := map[string]any{
-		"name": "tenant-isolation-rate",
-		"items": []map[string]any{
-			{
-				"resource": map[string]string{},
-				"costs":    map[string]int64{"input_tokens": 1, "output_tokens": 1},
-			},
-		},
-	}
-
-	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
-	harness.RequireStatus(t, resp, http.StatusCreated)
-	var created map[string]any
-	json.Unmarshal(harness.ReadBody(t, resp), &created)
-	id := created["metadata"].(map[string]any)["id"].(string)
-
-	// Try to fetch from a different harness.Tenant
-	req, _ := http.NewRequest("GET", harness.BaseURL()+fmt.Sprintf("/api/v1/rates/%s", id), nil)
-	req.Header.Set("X-Tenant", "other-harness.Tenant")
-	resp, err := http.DefaultClient.Do(req)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusNotFound {
-		t.Fatalf("expected 404 for different harness.Tenant, got %d", resp.StatusCode)
-	}
-}

@@ -1,4 +1,4 @@
-.PHONY: fmt test test-rust test-e2e rust-build rust-release run e2e-up e2e-down
+.PHONY: fmt test test-rust test-e2e test-e2e-tier1 test-e2e-tier2 test-e2e-tier3 rust-build rust-release run e2e-up e2e-down
 
 # Format Go and Rust sources in place. gofmt is a no-op on clean files, so
 # `make fmt` is safe to run repeatedly; rustfmt via cargo fmt likewise.
@@ -33,8 +33,19 @@ rust-release:
 # Metering Service, PostgreSQL, and Redis, none of which are part of
 # the test binary's cache key. Without it, `go test` replays a stale
 # cached result and never hits the server.
+#
+# Tiers: 1 = core enforcement (settle, balance, flags, crate read),
+# 2 = reporting, query and management surface, 3 = negative and
+# failure-recovery cases. Each package cleans the shared stack before and
+# after its run, so the tiers must run one at a time — hence -p 1.
 test-e2e:
-	go test ./e2e-tests/ -count=1 -v
+	go test -p 1 ./e2e-tests/tier1/ ./e2e-tests/tier2/ ./e2e-tests/tier3/ -count=1 -v
+test-e2e-tier1:
+	go test ./e2e-tests/tier1/ -count=1 -v
+test-e2e-tier2:
+	go test ./e2e-tests/tier2/ -count=1 -v
+test-e2e-tier3:
+	go test ./e2e-tests/tier3/ -count=1 -v
 
 # Run the service locally against .local/config.yaml
 run:

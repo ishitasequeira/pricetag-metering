@@ -1,20 +1,10 @@
-package e2e_test
+package tier1
 
 import (
 	"github.com/opendatahub-io/ai-metering-service/e2e-tests/internal/harness"
 	"net/http"
 	"testing"
 )
-
-// Cross-language e2e: the admission flags the Go service writes to Redis are
-// read back through the metering-admission Rust crate — the same crate
-// Praxis embeds — via its admission-check CLI harness. Each test drives the
-// service through the API exactly like admission_test.go, then asserts the
-// crate's folded decision matches the flags the Go side computed. Any drift
-// between the two key computations (resource hash, key shape, state values)
-// fails here.
-//
-// Requires cargo in PATH; the suite skips these tests otherwise.
 
 func TestAdmissionCrate_MatchesServiceFlags(t *testing.T) {
 	at := harness.NewAdmissionTest(t, "crate-balance", harness.BudgetSpec{Limit: 1000}) // hard enforcement

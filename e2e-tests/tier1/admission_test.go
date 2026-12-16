@@ -1,17 +1,11 @@
-package e2e_test
+package tier1
 
 import (
 	"github.com/opendatahub-io/ai-metering-service/e2e-tests/internal/harness"
+	"github.com/opendatahub-io/ai-metering-service/internal/admission"
 	"net/http"
 	"testing"
-
-	"github.com/opendatahub-io/ai-metering-service/internal/admission"
 )
-
-// These tests verify the data-plane state the Metering Service derives from
-// ingested events: the Redis balance counters and the admission flags. They
-// run against the same stack as the rest of the e2e suite (service on
-// METERING_SERVICE_URL, Redis on METERING_REDIS_URL).
 
 func TestAdmission_BalanceAndFlags(t *testing.T) {
 	at := harness.NewAdmissionTest(t, "admission-balance", harness.BudgetSpec{Limit: 1000}) // hard enforcement
@@ -237,34 +231,4 @@ func TestAdmission_MultiSubjectPolicy(t *testing.T) {
 	at.ExpectBalance(t, 0, 9700)
 	at.ExpectFlagFor(t, "user", "alice", "allow")
 	at.ExpectFlagFor(t, "group", "engineering", "allow")
-}
-
-func TestAdmission_NoMatchingPolicy(t *testing.T) {
-	// The policy subjects carol; alice's event matches nothing. It is
-	// still persisted — the ledger is one row per CloudEvent — but meters
-	// at nothing: no charges, no flags, no balance change. It surfaces in
-	// the empty-budget group: the unmetered-traffic view.
-	at := harness.NewAdmissionTestForSubjects(t, "admission-nomatch",
-		[]map[string]string{{"kind": "user", "name": "carol"}},
-		harness.BudgetSpec{Limit: 100},
-	)
-
-	at.Ingest(t, "evt-nm-001", 100)
-	at.ExpectBalance(t, 0, 100) // untouched
-	at.ExpectFlagAbsent(t, "user", "alice")
-	harness.ExpectUsageCount(t, "admission-nomatch", 1)
-}
-
-func TestAdmission_RateItemMismatch(t *testing.T) {
-	// The policy matches the identity, but its rate has no item for the
-	// event's model: no charge, no flags — but the event is persisted
-	// (one row per CloudEvent), meters at 0, and surfaces as unmetered.
-	at := harness.NewAdmissionTest(t, "admission-ratemismatch", harness.BudgetSpec{Limit: 100})
-
-	otherResource := map[string]string{"model": "admission-ratemismatch-other", "provider": "test"}
-	at.IngestEvent(t, "evt-rm-001", map[string]any{"user": "alice", "tenant": harness.Tenant}, otherResource, 100)
-
-	at.ExpectBalance(t, 0, 100) // untouched
-	at.ExpectFlagAbsent(t, "tenant", harness.Tenant)
-	harness.ExpectUsageCount(t, "admission-ratemismatch-other", 1)
 }

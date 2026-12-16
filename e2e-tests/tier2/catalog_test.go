@@ -1,23 +1,16 @@
-package e2e_test
+package tier2
 
 import (
 	"bytes"
 	"encoding/json"
 	"fmt"
 	"github.com/opendatahub-io/ai-metering-service/e2e-tests/internal/harness"
+	"github.com/opendatahub-io/ai-metering-service/internal/api"
 	"io"
 	"net/http"
 	"testing"
-
-	"github.com/opendatahub-io/ai-metering-service/internal/api"
 )
 
-// The catalog import runs at service startup against the file the running
-// service was configured with (catalog.file). This test asserts the running
-// stack's catalog against the committed snapshot in
-// e2e-tests/resources/model_prices_and_context_window.json: run the service
-// with that file and cost_to_bu 1000000000 (1 BU = 1 nanodollar, costs
-// rounded up) — the documented .local convention.
 func TestCatalogImport(t *testing.T) {
 	// Entries with known USD prices in the committed snapshot, and their
 	// expected integer-BU conversion at nanodollar scale. The gemini entry

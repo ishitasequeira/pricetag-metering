@@ -1,4 +1,4 @@
-package e2e_test
+package tier2
 
 import (
 	"encoding/json"
@@ -9,11 +9,6 @@ import (
 	"time"
 )
 
-// The cost-governance metrics (RHAIRFE-3984 AC4): budget limit, spent,
-// remaining, and utilization per budget, plus per-request cost and
-// cumulative spend by model. Budget/remaining/overage are exact at every
-// balance write (ingest); limit/spent/utilization refresh where the
-// opening balance is computed — here, the utilization API.
 func TestCostGovernanceMetrics(t *testing.T) {
 	harness.Cleanup()
 
