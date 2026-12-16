@@ -59,12 +59,14 @@ e2e-tests/
 - **The directory is the marker.** A tier is a Go package, so tests carry no
   tier prefix in their names.
 - **tier1** asserts the path that decides spend: an event settles, the balance
-  moves, the flag changes, and the Rust crate reads the same state. It runs on
-  every PR.
+  moves, the flag changes, and the Rust crate reads the same state.
 - **tier2** covers the reporting and management APIs: rates, budgets, policies,
   usage queries, catalog, metrics.
 - **tier3** covers negative and failure cases: missing or mismatched identity,
   tenant isolation, unmatched events, and recovery after Redis loss.
+
+All three run on every PR; the split exists so a failure is attributable and a
+developer can run one slice locally, not to schedule them differently.
 - **Missing prerequisites fail, they do not skip.** A test that cannot run
   because cargo or the stack is absent is a red run, not a green one — a
   passing skip hides the contract it was meant to prove.
@@ -95,15 +97,15 @@ keep working on a metering-only install.
 3. Run the Python product suite on a cluster with the AGO/AGC metering deployment
    and collector integration. Record the image under test and keep Go and Python
    ownership separate.
-4. Run live-stack e2e tier1 (the enforcement path: settle, balance, flags,
-   crate read) on every PR. The compose stack provisions itself and the tier
-   completes in about two minutes, so it is cheap enough to gate. Run tier2
-   (reporting, query, management) and tier3 (negative and failure recovery)
-   nightly, together with the cluster-level Python product E2E — a red run
-   there should not block a merge. Onboard the appropriate suites to the
-   RHOAI Components-Testing pipeline for nightlies and release candidates.
-   Record test commands, dependencies, timeouts, owners, and result artifact
-   locations; confirm ATRIS integration.
+4. Run all three live-stack e2e tiers on every PR. The compose stack
+   provisions itself and the whole suite completes in about a minute, so
+   there is nothing to defer to a nightly run — and no nightly pipeline exists
+   for this repository yet. The tiers exist so a failure is attributable and a
+   developer can run just the relevant slice locally, not to schedule them
+   differently. Run the cluster-level Python product E2E on a cluster, and
+   onboard both suites to the RHOAI Components-Testing pipeline for nightlies
+   and release candidates. Record test commands, dependencies, timeouts,
+   owners, and result artifact locations; confirm ATRIS integration.
 5. Publish JUnit results and diagnostic logs for failures, with credentials and
    personal usage data removed. Demonstrate a passing nightly and release
    candidate run before considering pipeline onboarding complete.
