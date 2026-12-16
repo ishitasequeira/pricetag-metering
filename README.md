@@ -137,15 +137,14 @@ make test-e2e   # e2e tests (requires the service, PostgreSQL, and Redis to be u
 ### Local e2e stack
 
 The e2e suite runs against the real service and live data stores. The
-compose stack provides them with an **empty** `metering` database (own
-role, no MaaS dependency) and a Redis instance — the schema is applied by
-the service's embedded migrations at startup, the same path production
-takes:
+compose stack provides them: an **empty** `metering` database, with no
+MaaS dependency, and a Redis instance. The schema is applied by the
+service's embedded migrations at startup, the same path production takes:
 
 ```bash
 mkdir -p .local
 cp deploy/local-config.yaml.example .local/config.yaml
-make e2e-up      # postgres (empty metering db + role) and redis
+make e2e-up      # postgres and redis
 make run         # service: connects, migrates, serves on :8080
 make test-e2e    # in another shell
 make e2e-down    # tear down and drop the data

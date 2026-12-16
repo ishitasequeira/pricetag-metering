@@ -40,15 +40,10 @@ test-e2e:
 run:
 	go run ./cmd/metering-service --config-dir .local --debug
 
-# Local e2e stack (deploy/compose.yaml): an empty metering database with its
-# own role plus Redis. The schema is applied by the service's embedded
-# migrations at startup — the same path production takes. Copy
-# .local/config.yaml.example to .local/config.yaml first, then:
-# make e2e-up && make run, and in another shell: make test-e2e
+# Local e2e stack (deploy/compose.yaml). See "Local e2e stack" in the README.
 e2e-up:
 	docker compose -f deploy/compose.yaml up -d --wait
 
-# Tear the stack down and drop the data. A subsequent e2e-up starts from an
-# empty database, exercising the fresh-install migration path.
+# Down drops the volumes, so the next e2e-up starts from an empty database.
 e2e-down:
 	docker compose -f deploy/compose.yaml down -v
