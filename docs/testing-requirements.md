@@ -74,8 +74,9 @@ developer can run one slice locally, not to schedule them differently.
   must not execute concurrently: `make test-e2e` passes `-p 1`.
 
 ```bash
-make test-e2e-tier1   # or -tier2 / -tier3
-make test-e2e         # all three, serialized
+make e2e                # provisions the stack, runs every tier, tears down
+make test-e2e           # every tier against a stack that is already up
+make test-e2e TIER=tier1  # one tier
 ```
 
 Anything needing DSC, the AIGateway metering sub-component, tenant opt-in,

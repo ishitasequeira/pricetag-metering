@@ -1,4 +1,4 @@
-.PHONY: fmt test test-rust e2e test-e2e test-e2e-tier1 test-e2e-tier2 test-e2e-tier3 rust-build rust-release run e2e-up e2e-down
+.PHONY: fmt test test-rust e2e test-e2e rust-build rust-release run e2e-up e2e-down
 
 # Format Go and Rust sources in place. gofmt is a no-op on clean files, so
 # `make fmt` is safe to run repeatedly; rustfmt via cargo fmt likewise.
@@ -39,20 +39,17 @@ rust-release:
 # failure-recovery cases. Each package cleans the shared stack before and
 # after its run, so the tiers must run one at a time — hence -p 1.
 #
-# The targets below assume the stack and service are already up; CI and a
-# from-scratch local run should use `make e2e`, which provisions both.
+# TIER selects which tiers run: all (the default), or one of tier1/tier2/tier3.
+# `make e2e` provisions the stack and tears it down; `make test-e2e` assumes
+# the service is already up, for iterating on a failing test.
+TIER ?= all
+E2E_PKGS = $(if $(filter all,$(TIER)),./e2e-tests/tier1/ ./e2e-tests/tier2/ ./e2e-tests/tier3/,./e2e-tests/$(TIER)/)
 
-# One command from nothing: stack up, service up, all tiers, teardown.
+# One command from nothing: stack up, service up, tests, teardown.
 e2e:
-	./hack/e2e-run.sh all
+	./hack/e2e-run.sh $(TIER)
 test-e2e:
-	go test -p 1 ./e2e-tests/tier1/ ./e2e-tests/tier2/ ./e2e-tests/tier3/ -count=1 -v
-test-e2e-tier1:
-	go test ./e2e-tests/tier1/ -count=1 -v
-test-e2e-tier2:
-	go test ./e2e-tests/tier2/ -count=1 -v
-test-e2e-tier3:
-	go test ./e2e-tests/tier3/ -count=1 -v
+	go test -p 1 $(E2E_PKGS) -count=1 -v
 
 # Run the service locally against .local/config.yaml
 run:
