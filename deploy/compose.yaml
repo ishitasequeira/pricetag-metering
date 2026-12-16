@@ -1,0 +1,33 @@
+# Local e2e stack: an empty `metering` database with its own role, and Redis.
+#
+# The schema is deliberately NOT created here. The service applies its
+# embedded migrations at startup (postgres.Migrate) — the same path
+# production takes — so the e2e database converges exactly like a fresh
+# install. See RHAI-150840.
+services:
+  postgres:
+    image: docker.io/library/postgres:16
+    # One database and one least-privilege role per component: the service
+    # connects as metering/metering to the metering database, never a MaaS
+    # role, so metering-only installs have no MaaS dependency.
+    environment:
+      POSTGRES_USER: metering
+      POSTGRES_PASSWORD: metering
+      POSTGRES_DB: metering
+    ports:
+      - "5432:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U metering -d metering"]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  redis:
+    image: docker.io/library/redis:7
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 15

@@ -1,4 +1,4 @@
-.PHONY: fmt test test-rust test-e2e rust-build rust-release run
+.PHONY: fmt test test-rust test-e2e rust-build rust-release run e2e-up e2e-down
 
 # Format Go and Rust sources in place. gofmt is a no-op on clean files, so
 # `make fmt` is safe to run repeatedly; rustfmt via cargo fmt likewise.
@@ -39,3 +39,16 @@ test-e2e:
 # Run the service locally against .local/config.yaml
 run:
 	go run ./cmd/metering-service --config-dir .local --debug
+
+# Local e2e stack (deploy/compose.yaml): an empty metering database with its
+# own role plus Redis. The schema is applied by the service's embedded
+# migrations at startup — the same path production takes. Copy
+# .local/config.yaml.example to .local/config.yaml first, then:
+# make e2e-up && make run, and in another shell: make test-e2e
+e2e-up:
+	docker compose -f deploy/compose.yaml up -d --wait
+
+# Tear the stack down and drop the data. A subsequent e2e-up starts from an
+# empty database, exercising the fresh-install migration path.
+e2e-down:
+	docker compose -f deploy/compose.yaml down -v

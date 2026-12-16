@@ -134,6 +134,26 @@ make test       # unit tests
 make test-e2e   # e2e tests (requires the service, PostgreSQL, and Redis to be up)
 ```
 
+### Local e2e stack
+
+The e2e suite runs against the real service and live data stores. The
+compose stack provides them with an **empty** `metering` database (own
+role, no MaaS dependency) and a Redis instance — the schema is applied by
+the service's embedded migrations at startup, the same path production
+takes:
+
+```bash
+cp deploy/local-config.yaml.example .local/config.yaml
+make e2e-up      # postgres (empty metering db + role) and redis
+make run         # service: connects, migrates, serves on :8080
+make test-e2e    # in another shell
+make e2e-down    # tear down and drop the data
+```
+
+`make e2e-down && make e2e-up` resets to a fresh install, exercising the
+fresh-database migration path; keeping the stack up between runs exercises
+upgrade convergence.
+
 > **Note:** always run the e2e suite with `-count=1` (as `make test-e2e` does).
 > The tests depend on a running service and live data stores, which are not part
 > of the test binary's cache key — a plain `go test ./e2e-tests/` can replay a

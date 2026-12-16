@@ -1,0 +1,17 @@
+# Local e2e configuration. Copy to .local/config.yaml (gitignored) and run
+# `make e2e-up && make run` — i.e.: cp deploy/local-config.yaml.example .local/config.yaml
+# The compose database starts empty — the service applies its embedded
+# schema migrations at startup.
+port: 8080
+postgres:
+  url: postgres://metering:metering@localhost:5432/metering?sslmode=disable
+redis:
+  url: redis://localhost:6379/0
+renewal:
+  interval: 15s
+  reconcileInterval: 10s
+  batchSize: 100
+# The catalog file the e2e catalog tests assert against.
+catalog:
+  file: e2e-tests/resources/model_prices_and_context_window.json
+  cost_to_bu: 1000000000
