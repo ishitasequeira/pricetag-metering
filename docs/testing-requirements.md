@@ -27,19 +27,58 @@ Product E2E should verify their boundary without repeating controller unit tests
 | Level | Contract | Current evidence | Remaining work |
 | --- | --- | --- | --- |
 | Unit | Rate matching, BU arithmetic, policy resolution, period renewal, and admission flag computation | `internal/accounting/accounting_test.go`, `internal/balance/renewal_test.go`, `internal/balance/flags_test.go`, `internal/period/period_test.go` | Add event-time rate selection and arithmetic overflow cases when the rate-history contract is settled. The focused flag tests cover stale-key deletion and storage failures; renewal tests cover folding and rebuild. |
-| Functional | Event validation, budget and rate management, usage queries, and utilization | `internal/handler/events_test.go`, `internal/handler/rates_test.go`, `internal/handler/budget_policies_test.go`, `internal/handler/budgets_test.go`, `internal/handler/usage_test.go`, `internal/handler/utilization_test.go`, `e2e-tests/mgmt_test.go`, `e2e-tests/usage_test.go` | Budget CRUD, limit-change re-derivation, utilization math, and `QueryMe` tenant/identity scoping have direct handler tests. Add other failure cases when their API contracts are defined. |
-| Integration | One CloudEvent produces one durable charge and one balance decrement; replay produces neither; the Go writer and Rust reader agree on keys and states | `internal/handler/events_test.go`, `e2e-tests/admission_test.go`, `e2e-tests/crate_test.go` | Add concurrent duplicate-delivery coverage with PostgreSQL and Redis. Treat a missing Cargo toolchain as a failed admission-contract gate, not a passing skip. |
-| Negative and failure | Invalid requests and tenant isolation fail as specified; database and Redis failures do not silently corrupt accounting or admission state | `e2e-tests/mgmt_test.go` covers missing tenant headers and tenant isolation; `e2e-tests/usage_test.go` covers an ingest without a tenant header | Add invalid inputs and unauthorized access for management and usage APIs; inject PostgreSQL failure during ingest and Redis flush/reconnect or read failure. Agree on fail-open/fail-closed behavior with the admission and Redis owners before locking assertions. |
-| Regression | Exact-limit, soft overage, multiple budgets, renewal, and Redis balance rebuild | `e2e-tests/admission_test.go`, `e2e-tests/renewal_test.go`, `internal/balance/renewal_test.go` | Add restart/upgrade, late or out-of-order event pricing, and recovery scenarios once deployment and replay contracts are defined. |
-| In-repository E2E (Go) | A live service settles an event, updates balance and flags, and the Rust admission reader sees the resulting state | `e2e-tests/*.go` against the service, PostgreSQL, and Redis | Add concurrent delivery and failure-injection cases. Keep this suite independent of DSC and cluster deployment. |
+| Functional | Event validation, budget and rate management, usage queries, and utilization | `internal/handler/events_test.go`, `internal/handler/rates_test.go`, `internal/handler/budget_policies_test.go`, `internal/handler/budgets_test.go`, `internal/handler/usage_test.go`, `internal/handler/utilization_test.go`, `e2e-tests/tier2/mgmt_test.go`, `e2e-tests/tier2/usage_test.go` | Budget CRUD, limit-change re-derivation, utilization math, and `QueryMe` tenant/identity scoping have direct handler tests. Add other failure cases when their API contracts are defined. |
+| Integration | One CloudEvent produces one durable charge and one balance decrement; replay produces neither; the Go writer and Rust reader agree on keys and states | `internal/handler/events_test.go`, `e2e-tests/tier1/admission_test.go`, `e2e-tests/tier1/crate_test.go` | Add concurrent duplicate-delivery coverage with PostgreSQL and Redis. Treat a missing Cargo toolchain as a failed admission-contract gate, not a passing skip. |
+| Negative and failure | Invalid requests and tenant isolation fail as specified; database and Redis failures do not silently corrupt accounting or admission state | `e2e-tests/tier3/negative_test.go` covers missing tenant headers, tenant isolation, and an ingest without a tenant header | Add invalid inputs and unauthorized access for management and usage APIs; inject PostgreSQL failure during ingest and Redis flush/reconnect or read failure. Agree on fail-open/fail-closed behavior with the admission and Redis owners before locking assertions. |
+| Regression | Exact-limit, soft overage, multiple budgets, renewal, and Redis balance rebuild | `e2e-tests/tier1/admission_test.go`, `e2e-tests/tier1/renewal_test.go`, `internal/balance/renewal_test.go` | Add restart/upgrade, late or out-of-order event pricing, and recovery scenarios once deployment and replay contracts are defined. |
+| In-repository E2E (Go) | A live service settles an event, updates balance and flags, and the Rust admission reader sees the resulting state | `e2e-tests/tier*/` against the service, PostgreSQL, and Redis | Add concurrent delivery and failure-injection cases. Keep this suite independent of DSC and cluster deployment. |
 | Product E2E (cluster, Python) | DSC enables metering; AGO deploys the service; tenant opt-in configures Praxis; inference emits usage through the collector; metering prices it; the next admission read reflects the result; disabling cleans up owned resources | Not yet written in `opendatahub-tests` | Add `tests/ai_gateway/models_as_a_service/metering/` with tenant, subscription, budget, and policy fixtures. Cover budget-exhaustion denial, `over` behavior, usage and charge reporting, monitoring scrape, and cleanup. Use `tier1` for core enforcement, `tier2` for reporting, and `tier3` for negative/failure cases; confirm markers with suite owners. |
 | Performance and load | Management APIs retain acceptable latency and throughput; admission reads remain fast and reliable with concurrent tenants and Redis pressure | No dedicated performance/load suite identified | Define workload sizes and latency/error budgets with service, AGC, and Redis owners. Load-test budget/rate/usage APIs and the admission read path separately; record results against a repeatable baseline. |
-| Observability | `/metrics` reflects ingest outcomes, usage lag, flag updates, budget state, and spend | `internal/metrics/metrics_test.go`, `e2e-tests/metrics_test.go` | RHAI-58857 should add an AGO-managed ServiceMonitor with `monitoring.opendatahub.io/scrape: "true"`; the cluster suite must verify discovery and a successful scrape. |
+| Observability | `/metrics` reflects ingest outcomes, usage lag, flag updates, budget state, and spend | `internal/metrics/metrics_test.go`, `e2e-tests/tier2/metrics_test.go` | RHAI-58857 should add an AGO-managed ServiceMonitor with `monitoring.opendatahub.io/scrape: "true"`; the cluster suite must verify discovery and a successful scrape. |
 
 The Go suite proves service accounting and the admission reader contract without
 a cluster. The Python suite proves the cross-component path from DSC through AGO,
 AGC, gateway, collector, metering, and admission. Keep each assertion in the
 lowest layer that can prove it, and use the product suite for the boundaries.
+
+## E2E conventions
+
+Following the naming kserve uses, the Go suite is **FVT**, not product E2E: it
+proves the service and its data stores, not an installed product. Product E2E
+lives in the Python suite listed in the ownership table.
+
+```
+e2e-tests/
+  internal/harness/   shared helpers (HTTP, Redis, fixtures). No tests.
+  tier1/              core enforcement
+  tier2/              reporting, query and management surface
+  tier3/              negative and failure-recovery cases
+  resources/          fixture data
+```
+
+- **The directory is the marker.** A tier is a Go package, so tests carry no
+  tier prefix in their names.
+- **tier1** asserts the path that decides spend: an event settles, the balance
+  moves, the flag changes, and the Rust crate reads the same state. It runs on
+  every PR.
+- **tier2** covers the reporting and management APIs: rates, budgets, policies,
+  usage queries, catalog, metrics.
+- **tier3** covers negative and failure cases: missing or mismatched identity,
+  tenant isolation, unmatched events, and recovery after Redis loss.
+- **Missing prerequisites fail, they do not skip.** A test that cannot run
+  because cargo or the stack is absent is a red run, not a green one — a
+  passing skip hides the contract it was meant to prove.
+- Each package cleans the shared stack before and after its run, so the tiers
+  must not execute concurrently: `make test-e2e` passes `-p 1`.
+
+```bash
+make test-e2e-tier1   # or -tier2 / -tier3
+make test-e2e         # all three, serialized
+```
+
+Anything needing DSC, the AIGateway metering sub-component, tenant opt-in,
+Praxis or the collector belongs in the product suite, not here: this layer must
+keep working on a metering-only install.
 
 ## Execution and pipeline gates
 
@@ -56,9 +95,13 @@ lowest layer that can prove it, and use the product suite for the boundaries.
 3. Run the Python product suite on a cluster with the AGO/AGC metering deployment
    and collector integration. Record the image under test and keep Go and Python
    ownership separate.
-4. Run live-stack Go E2E and cluster-level Python product E2E nightly rather
-   than in the blocking unit-test PR gate. Onboard the appropriate suites to
-   the RHOAI Components-Testing pipeline for nightlies and release candidates.
+4. Run live-stack e2e tier1 (the enforcement path: settle, balance, flags,
+   crate read) on every PR. The compose stack provisions itself and the tier
+   completes in about two minutes, so it is cheap enough to gate. Run tier2
+   (reporting, query, management) and tier3 (negative and failure recovery)
+   nightly, together with the cluster-level Python product E2E — a red run
+   there should not block a merge. Onboard the appropriate suites to the
+   RHOAI Components-Testing pipeline for nightlies and release candidates.
    Record test commands, dependencies, timeouts, owners, and result artifact
    locations; confirm ATRIS integration.
 5. Publish JUnit results and diagnostic logs for failures, with credentials and

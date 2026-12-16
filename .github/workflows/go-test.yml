@@ -7,6 +7,9 @@ on:
   push:
     branches:
       - v2
+  schedule:
+    # Nightly, so the reporting and negative e2e tiers run without gating PRs.
+    - cron: '0 6 * * *'
 
 permissions:
   contents: read
@@ -47,6 +50,12 @@ jobs:
       - name: Rust unit tests
         run: make test-rust
 
+      - name: Rust formatting
+        run: cargo fmt --manifest-path metering-admission/Cargo.toml --check
+
+      - name: Rust lint
+        run: cargo clippy --manifest-path metering-admission/Cargo.toml --all-targets -- -D warnings
+
   # The e2e suite runs the service against the same embedded migrations as
   # production: compose provides an empty metering database and Redis, the
   # service applies the schema at startup (RHAI-150840). The proxy side is
@@ -80,8 +89,20 @@ jobs:
           /tmp/metering-service --config-dir .local --debug > /tmp/metering.log 2>&1 &
           timeout 120 bash -c 'until curl -sf http://localhost:8080/health >/dev/null; do sleep 1; done'
 
-      - name: E2E tests
-        run: make test-e2e
+      # tier1 is the enforcement path (settle, balance, flags, crate read) and
+      # runs on every PR. tier2/tier3 only run on the nightly schedule: they
+      # cover reporting and failure recovery, where a red run should not block
+      # a merge.
+      - name: E2E tests (tier1)
+        run: make test-e2e-tier1
+
+      - name: E2E tests (tier2)
+        if: github.event_name == 'schedule'
+        run: make test-e2e-tier2
+
+      - name: E2E tests (tier3)
+        if: github.event_name == 'schedule'
+        run: make test-e2e-tier3
 
       - name: Service log
         if: failure()
