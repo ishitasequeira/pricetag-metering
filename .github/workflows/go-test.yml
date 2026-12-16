@@ -74,24 +74,9 @@ jobs:
         with:
           toolchain: 1.96.0
 
-      - name: Start the local e2e stack
-        run: |
-          mkdir -p .local
-          cp deploy/local-config.yaml.example .local/config.yaml
-          make e2e-up
-
-      - name: Start the metering service
-        run: |
-          go build -o /tmp/metering-service ./cmd/metering-service
-          /tmp/metering-service --config-dir .local --debug > /tmp/metering.log 2>&1 &
-          timeout 120 bash -c 'until curl -sf http://localhost:8080/health >/dev/null; do sleep 1; done'
-
-      # All three tiers run on every PR: the whole suite takes about a minute
-      # against the self-provisioning compose stack, and there is no nightly
-      # pipeline to defer the slower tiers to.
+      # Provisions the stack, starts the service, runs all three tiers (about
+      # a minute), and tears everything down. The script also prints the
+      # service log when the run fails. There is no nightly pipeline, so every
+      # tier runs here.
       - name: E2E tests
-        run: make test-e2e
-
-      - name: Service log
-        if: failure()
-        run: cat /tmp/metering.log
+        run: make e2e

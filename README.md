@@ -131,8 +131,7 @@ Alerting is handled by the operator's existing Prometheus/Alertmanager infrastru
 ```bash
 make run        # start the service against .local/config.yaml
 make test       # unit tests
-make test-e2e          # all tiers (service, PostgreSQL, Redis, and cargo must be up)
-make test-e2e-tier1    # core enforcement only; tier2/tier3 cover the rest
+make e2e        # everything for e2e: stack, service, all tiers, teardown
 ```
 
 ### Local e2e stack
@@ -140,14 +139,21 @@ make test-e2e-tier1    # core enforcement only; tier2/tier3 cover the rest
 The e2e suite runs against the real service and live data stores. The
 compose stack provides them: an **empty** `metering` database, with no
 MaaS dependency, and a Redis instance. The schema is applied by the
-service's embedded migrations at startup, the same path production takes:
+service's embedded migrations at startup, the same path production takes.
+
+`make e2e` does the whole cycle in one command — provisions the stack,
+builds and starts the service, runs all three tiers, and tears everything
+down. It takes about a minute and needs cargo for the admission-crate
+tests.
+
+To keep the stack up and iterate instead:
 
 ```bash
 mkdir -p .local
 cp deploy/local-config.yaml.example .local/config.yaml
 make e2e-up      # postgres and redis
 make run         # service: connects, migrates, serves on :8080
-make test-e2e    # in another shell
+make test-e2e    # in another shell; or test-e2e-tier1 / -tier2 / -tier3
 make e2e-down    # tear down and drop the data
 ```
 
