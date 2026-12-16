@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
+	"github.com/opendatahub-io/ai-metering-service/e2e-tests/internal/harness"
 	"net/http"
 	"reflect"
 	"testing"
@@ -11,7 +12,7 @@ import (
 )
 
 func TestEvents_Ingest100(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	// Create a rate covering all models
 	rate := map[string]any{
@@ -23,10 +24,10 @@ func TestEvents_Ingest100(t *testing.T) {
 			},
 		},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", rate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var rateCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &rateCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &rateCreated)
 	rateID := rateCreated["metadata"].(map[string]any)["id"].(string)
 	t.Logf("created rate id=%s", rateID)
 
@@ -38,26 +39,26 @@ func TestEvents_Ingest100(t *testing.T) {
 		"period_duration": "P1M",
 		"renewal_type":    "drain",
 	}
-	resp = doRequest(t, "POST", "/api/v1/budgets", budget)
-	requireStatus(t, resp, http.StatusCreated)
+	resp = harness.DoRequest(t, "POST", "/api/v1/budgets", budget)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var budgetCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &budgetCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &budgetCreated)
 	budgetID := budgetCreated["metadata"].(map[string]any)["id"].(string)
 	t.Logf("created budget id=%s", budgetID)
 
-	// Create a tenant-level policy so all events match
+	// Create a harness.Tenant-level policy so all events match
 	policy := map[string]any{
 		"budget_ref":     budgetID,
 		"rate_ref":       rateID,
 		"deduct_overage": false,
 		"subjects": []map[string]string{
-			{"kind": "tenant", "name": tenant},
+			{"kind": "tenant", "name": harness.Tenant},
 		},
 	}
-	resp = doRequest(t, "POST", "/api/v1/budget_policies", policy)
-	requireStatus(t, resp, http.StatusCreated)
+	resp = harness.DoRequest(t, "POST", "/api/v1/budget_policies", policy)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var policyCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &policyCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &policyCreated)
 	policyID := policyCreated["metadata"].(map[string]any)["id"].(string)
 	t.Logf("created budget policy id=%s", policyID)
 
@@ -109,7 +110,7 @@ func TestEvents_Ingest100(t *testing.T) {
 					"user":         user,
 					"groups":       groups[userIdx],
 					"organization": orgs[userIdx],
-					"tenant":       tenant,
+					"tenant":       harness.Tenant,
 				},
 				"resource": map[string]string{
 					"model":    model.model,
@@ -125,8 +126,8 @@ func TestEvents_Ingest100(t *testing.T) {
 			},
 		}
 
-		resp := doRequest(t, "POST", "/api/v1/events", event)
-		requireStatus(t, resp, http.StatusNoContent)
+		resp := harness.DoRequest(t, "POST", "/api/v1/events", event)
+		harness.RequireStatus(t, resp, http.StatusNoContent)
 		resp.Body.Close()
 	}
 
@@ -175,10 +176,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: total usage over 30d (covers all 14 days) ---
 	t.Run("total_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != 1 {
@@ -206,10 +207,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: total usage over 7d ---
 	t.Run("total_7d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=7d", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=7d", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != 1 {
@@ -230,10 +231,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: daily granularity over 7d ---
 	t.Run("daily_7d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=7d&granularity=day", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=7d&granularity=day", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) == 0 {
@@ -258,10 +259,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: daily granularity over 30d — sum of daily buckets must equal total ---
 	t.Run("daily_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&granularity=day", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&granularity=day", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) == 0 {
@@ -286,10 +287,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: grouped by model — sum across models must equal total ---
 	t.Run("by_model_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != len(models) {
@@ -321,10 +322,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: grouped by user — sum across users must equal total ---
 	t.Run("by_user_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=user", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=user", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != len(users) {
@@ -347,10 +348,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: daily + grouped by model — cross-check ---
 	t.Run("daily_by_model_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&granularity=day&group_by=model", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&granularity=day&group_by=model", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) == 0 {
@@ -375,10 +376,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: filter by single user ---
 	t.Run("filter_user_alice", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&user=alice", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&user=alice", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != 1 {
@@ -399,10 +400,10 @@ func TestEvents_Ingest100(t *testing.T) {
 	// this fixture charges the one budget, so the single group's requests
 	// and bu_cost must equal the event-level totals.
 	t.Run("by_budget_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=budget", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=budget", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != 1 {
@@ -428,10 +429,10 @@ func TestEvents_Ingest100(t *testing.T) {
 	// the series stays chronological and the metric ranks the groups
 	// within each bucket.
 	t.Run("daily_by_model_order_by_cost", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&granularity=day&group_by=model&order_by=bu_cost", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&granularity=day&group_by=model&order_by=bu_cost", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) < 2 {
@@ -461,11 +462,11 @@ func TestEvents_Ingest100(t *testing.T) {
 	// rejected. The same events queried unscoped show all 100.
 	expectedAlice := int64(eventCount / len(users))
 	t.Run("usage_me_scopes_to_caller", func(t *testing.T) {
-		resp := doRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=30d", nil,
+		resp := harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=30d", nil,
 			map[string]string{"X-MaaS-Username": "alice"})
-		requireStatus(t, resp, http.StatusOK)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != 1 {
@@ -477,18 +478,18 @@ func TestEvents_Ingest100(t *testing.T) {
 		}
 
 		// The scope is forced: an explicit user filter is ignored.
-		resp = doRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=30d&user=bob", nil,
+		resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=30d&user=bob", nil,
 			map[string]string{"X-MaaS-Username": "alice"})
-		requireStatus(t, resp, http.StatusOK)
-		json.Unmarshal(readBody(t, resp), &result)
+		harness.RequireStatus(t, resp, http.StatusOK)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 		if got := int64(result["data"].([]any)[0].(map[string]any)["requests"].(float64)); got != expectedAlice {
 			t.Errorf("/my/usage with user filter = %d, want %d (filter must be ignored)", got, expectedAlice)
 		}
 
 		// Identity dimensions in group_by are rejected.
-		resp = doRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=30d&group_by=user", nil,
+		resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=30d&group_by=user", nil,
 			map[string]string{"X-MaaS-Username": "alice"})
-		requireStatus(t, resp, http.StatusBadRequest)
+		harness.RequireStatus(t, resp, http.StatusBadRequest)
 		resp.Body.Close()
 	})
 
@@ -496,15 +497,15 @@ func TestEvents_Ingest100(t *testing.T) {
 	// event's cost is 1443 + 156*i (deterministic fixture), so the flat
 	// window's percentiles are exactly computable.
 	t.Run("percentiles_total_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&percentiles=p50,p95,p99", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&percentiles=p50,p95,p99", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result struct {
 			Data []struct {
 				Requests   int64              `json:"requests"`
 				Percentile map[string]float64 `json:"percentiles"`
 			} `json:"data"`
 		}
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		if len(result.Data) != 1 {
 			t.Fatalf("expected 1 flat row, got %d", len(result.Data))
@@ -534,15 +535,15 @@ func TestEvents_Ingest100(t *testing.T) {
 	// --- Query: percentiles per group — each model gets its own
 	// distribution, absent percentiles stay absent.
 	t.Run("percentiles_by_model_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&percentiles=p50,p95", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&percentiles=p50,p95", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result struct {
 			Data []struct {
 				Dimensions map[string]string  `json:"dimensions"`
 				Percentile map[string]float64 `json:"percentiles"`
 			} `json:"data"`
 		}
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		if len(result.Data) != len(models) {
 			t.Fatalf("expected %d model groups, got %d", len(models), len(result.Data))
@@ -557,14 +558,14 @@ func TestEvents_Ingest100(t *testing.T) {
 	// --- Query: percentiles compose with the budget dimension — the
 	// per-request charges to the single budget.
 	t.Run("percentiles_by_budget_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=budget&percentiles=p50,p95", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=budget&percentiles=p50,p95", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result struct {
 			Data []struct {
 				Percentile map[string]float64 `json:"percentiles"`
 			} `json:"data"`
 		}
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 		if len(result.Data) != 1 {
 			t.Fatalf("expected 1 budget group, got %d", len(result.Data))
 		}
@@ -578,18 +579,18 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Invalid percentile spellings are rejected (the names are
 	// embedded in SQL).
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&percentiles=p50,bogus", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&percentiles=p50,bogus", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
 
 	// --- A flat query over an empty window returns zero rows, not SQL's
 	// one-row aggregate artifact with NULL sums (which the scanner cannot
 	// decode). Empty collections are [] never null: data is an empty
 	// array, group_by an empty array, total 0.
-	resp = doRequest(t, "GET", "/api/v1/usage?range=custom&from=2026-01-01&to=2026-01-02&percentiles=p50,p95", nil)
-	requireStatus(t, resp, http.StatusOK)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=custom&from=2026-01-01&to=2026-01-02&percentiles=p50,p95", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
 	var emptyResult map[string]any
-	json.Unmarshal(readBody(t, resp), &emptyResult)
+	json.Unmarshal(harness.ReadBody(t, resp), &emptyResult)
 	if data, ok := emptyResult["data"].([]any); !ok || len(data) != 0 {
 		t.Errorf("empty flat window: data = %v, want empty array", emptyResult["data"])
 	}
@@ -603,10 +604,10 @@ func TestEvents_Ingest100(t *testing.T) {
 
 	// --- Query: filtered by budget — flat totals for that budget's charges.
 	t.Run("filter_budget_30d", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=30d&budget="+budgetID, nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&budget="+budgetID, nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != 1 {
@@ -630,7 +631,7 @@ func TestEvents_Ingest100(t *testing.T) {
 // A group_by dimension the events do not carry groups under the empty
 // string instead of failing.
 func TestUsage_UnmeteredEvents(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	// A rate covering exactly one model: events for any other model match
 	// the policy but no rate item, so they meter at nothing.
@@ -643,10 +644,10 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 			},
 		},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", rate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var rateCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &rateCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &rateCreated)
 	rateID := rateCreated["metadata"].(map[string]any)["id"].(string)
 
 	budget := map[string]any{
@@ -656,19 +657,19 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 		"period_duration": "P1M",
 		"renewal_type":    "drain",
 	}
-	resp = doRequest(t, "POST", "/api/v1/budgets", budget)
-	requireStatus(t, resp, http.StatusCreated)
+	resp = harness.DoRequest(t, "POST", "/api/v1/budgets", budget)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var budgetCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &budgetCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &budgetCreated)
 	budgetID := budgetCreated["metadata"].(map[string]any)["id"].(string)
 
 	policy := map[string]any{
 		"budget_ref": budgetID,
 		"rate_ref":   rateID,
-		"subjects":   []map[string]string{{"kind": "tenant", "name": tenant}},
+		"subjects":   []map[string]string{{"kind": "tenant", "name": harness.Tenant}},
 	}
-	resp = doRequest(t, "POST", "/api/v1/budget_policies", policy)
-	requireStatus(t, resp, http.StatusCreated)
+	resp = harness.DoRequest(t, "POST", "/api/v1/budget_policies", policy)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 
 	ingest := func(id, model string, tokens int64) {
 		event := map[string]any{
@@ -679,13 +680,13 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 			"time":        time.Now().UTC().Add(-24 * time.Hour).Format(time.RFC3339),
 			"data": map[string]any{
 				"request_id": id,
-				"identity":   map[string]any{"user": "alice", "tenant": tenant},
+				"identity":   map[string]any{"user": "alice", "tenant": harness.Tenant},
 				"resource":   map[string]string{"model": model},
 				"usage":      map[string]int64{"input_tokens": tokens},
 			},
 		}
-		resp := doRequest(t, "POST", "/api/v1/events", event)
-		requireStatus(t, resp, http.StatusNoContent)
+		resp := harness.DoRequest(t, "POST", "/api/v1/events", event)
+		harness.RequireStatus(t, resp, http.StatusNoContent)
 		resp.Body.Close()
 	}
 	ingest("evt-unmetered-1", "e2e-covered-model", 50)   // charged: 50 * 2 = 100 BU
@@ -693,10 +694,10 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 	ingest("evt-unmetered-3", "e2e-uncovered-model", 50) // no rate item: unmetered
 
 	// --- group_by=budget: the budget's group plus the empty unmetered group
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=budget", nil)
-	requireStatus(t, resp, http.StatusOK)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=budget", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
 	var result map[string]any
-	json.Unmarshal(readBody(t, resp), &result)
+	json.Unmarshal(harness.ReadBody(t, resp), &result)
 	data := result["data"].([]any)
 	if len(data) != 2 {
 		t.Fatalf("expected 2 budget groups (budget + unmetered), got %d: %v", len(data), data)
@@ -728,9 +729,9 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 	}
 
 	// --- group_by=model: the uncovered model is visible, metered at zero
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model", nil)
-	requireStatus(t, resp, http.StatusOK)
-	json.Unmarshal(readBody(t, resp), &result)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
+	json.Unmarshal(harness.ReadBody(t, resp), &result)
 	models := map[string]int64{}
 	for _, item := range result["data"].([]any) {
 		row := item.(map[string]any)
@@ -741,9 +742,9 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 	}
 
 	// --- group_by on a dimension no event carries: one empty group, no error
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=region", nil)
-	requireStatus(t, resp, http.StatusOK)
-	json.Unmarshal(readBody(t, resp), &result)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=region", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
+	json.Unmarshal(harness.ReadBody(t, resp), &result)
 	data = result["data"].([]any)
 	if len(data) != 1 {
 		t.Fatalf("expected 1 region group, got %d", len(data))
@@ -753,16 +754,16 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 	}
 
 	// --- a dimension that cannot be embedded in SQL is rejected
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model'--", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model'--", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
 
 	// --- order_by: the top-N leaderboard. The covered model cost 200 BU
 	// across 2 requests; the uncovered model 0 across 1. Descending by
 	// cost puts the covered model first; limit=1 yields the top group.
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost", nil)
-	requireStatus(t, resp, http.StatusOK)
-	json.Unmarshal(readBody(t, resp), &result)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
+	json.Unmarshal(harness.ReadBody(t, resp), &result)
 	data = result["data"].([]any)
 	if len(data) != 2 {
 		t.Fatalf("expected 2 model groups, got %d", len(data))
@@ -775,17 +776,17 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 		t.Errorf("top group bu_cost = %d, want 200", got)
 	}
 
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost&direction=asc", nil)
-	requireStatus(t, resp, http.StatusOK)
-	json.Unmarshal(readBody(t, resp), &result)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost&direction=asc", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
+	json.Unmarshal(harness.ReadBody(t, resp), &result)
 	data = result["data"].([]any)
 	if data[0].(map[string]any)["dimensions"].(map[string]any)["model"] != "e2e-uncovered-model" {
 		t.Errorf("order_by=bu_cost asc: first group = %v, want e2e-uncovered-model", data[0].(map[string]any)["dimensions"])
 	}
 
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost&limit=1", nil)
-	requireStatus(t, resp, http.StatusOK)
-	json.Unmarshal(readBody(t, resp), &result)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost&limit=1", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
+	json.Unmarshal(harness.ReadBody(t, resp), &result)
 	data = result["data"].([]any)
 	if len(data) != 1 || data[0].(map[string]any)["dimensions"].(map[string]any)["model"] != "e2e-covered-model" {
 		t.Errorf("order_by + limit=1: expected only the top group, got %v", data)
@@ -797,14 +798,14 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 	}
 
 	// --- invalid order_by / direction are rejected
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=foo", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=foo", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost&direction=down", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&order_by=bu_cost&direction=down", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
-	resp = doRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&direction=desc", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=30d&group_by=model&direction=desc", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
 }
 
@@ -813,16 +814,16 @@ func TestUsage_UnmeteredEvents(t *testing.T) {
 // — with the previous period's overage accounting and the burn-rate
 // projection.
 func TestBudgetUtilization(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	rate := map[string]any{
 		"name":  "e2e-utilization-rate",
 		"items": []map[string]any{{"resource": map[string]string{}, "costs": map[string]int64{"input_tokens": 2}}},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", rate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var rateCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &rateCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &rateCreated)
 	rateID := rateCreated["metadata"].(map[string]any)["id"].(string)
 
 	now := time.Now().UTC()
@@ -835,20 +836,20 @@ func TestBudgetUtilization(t *testing.T) {
 			"time":        at.Format(time.RFC3339),
 			"data": map[string]any{
 				"request_id": id,
-				"identity":   map[string]any{"user": "alice", "tenant": tenant},
+				"identity":   map[string]any{"user": "alice", "tenant": harness.Tenant},
 				"resource":   map[string]string{"model": "e2e-utilization-model"},
 				"usage":      map[string]int64{"input_tokens": tokens},
 			},
 		}
-		resp := doRequest(t, "POST", "/api/v1/events", event)
-		requireStatus(t, resp, http.StatusNoContent)
+		resp := harness.DoRequest(t, "POST", "/api/v1/events", event)
+		harness.RequireStatus(t, resp, http.StatusNoContent)
 		resp.Body.Close()
 	}
 	budgetIDFor := func(t *testing.T, name string) string {
-		resp := doRequest(t, "GET", "/api/v1/budgets?limit=1000", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/budgets?limit=1000", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var listing map[string]any
-		json.Unmarshal(readBody(t, resp), &listing)
+		json.Unmarshal(harness.ReadBody(t, resp), &listing)
 		for _, item := range listing["items"].([]any) {
 			b := item.(map[string]any)
 			if b["spec"].(map[string]any)["name"] == name {
@@ -859,23 +860,23 @@ func TestBudgetUtilization(t *testing.T) {
 		return ""
 	}
 	utilizationOf := func(t *testing.T, id string) map[string]any {
-		resp := doRequest(t, "GET", "/api/v1/budgets/"+id+"/utilization", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/budgets/"+id+"/utilization", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var u map[string]any
-		json.Unmarshal(readBody(t, resp), &u)
+		json.Unmarshal(harness.ReadBody(t, resp), &u)
 		return u
 	}
 	policyFor := func(t *testing.T, budgetName string, extra map[string]any) {
 		body := map[string]any{
 			"budget_ref": budgetIDFor(t, budgetName),
 			"rate_ref":   rateID,
-			"subjects":   []map[string]string{{"kind": "tenant", "name": tenant}},
+			"subjects":   []map[string]string{{"kind": "tenant", "name": harness.Tenant}},
 		}
 		for k, v := range extra {
 			body[k] = v
 		}
-		resp := doRequest(t, "POST", "/api/v1/budget_policies", body)
-		requireStatus(t, resp, http.StatusCreated)
+		resp := harness.DoRequest(t, "POST", "/api/v1/budget_policies", body)
+		harness.RequireStatus(t, resp, http.StatusCreated)
 		resp.Body.Close()
 	}
 
@@ -893,19 +894,19 @@ func TestBudgetUtilization(t *testing.T) {
 		{"e2e-utilization-over", 100, now.AddDate(0, 0, -10)},
 		{"e2e-utilization-deduct", 1000, now.AddDate(0, 0, -70)},
 	} {
-		resp := doRequest(t, "POST", "/api/v1/budgets", map[string]any{
+		resp := harness.DoRequest(t, "POST", "/api/v1/budgets", map[string]any{
 			"name": b.name, "limit": b.limit,
 			"period_start":    b.anchor.Format(time.RFC3339),
 			"period_duration": "P1M", "renewal_type": "drain",
 		})
-		requireStatus(t, resp, http.StatusCreated)
+		harness.RequireStatus(t, resp, http.StatusCreated)
 		resp.Body.Close()
 	}
 	policyFor(t, "e2e-utilization-healthy", nil)
 	policyFor(t, "e2e-utilization-over", nil)
 	policyFor(t, "e2e-utilization-deduct", map[string]any{"deduct_overage": true})
 
-	// All three budgets have tenant-wide policies, so both events charge
+	// All three budgets have harness.Tenant-wide policies, so both events charge
 	// all of them — the overlapping-budget semantics. The back-dated
 	// third event (20 days ago) lands before the healthy and over
 	// anchors, so it never touches those two.
@@ -977,47 +978,47 @@ func TestBudgetUtilization(t *testing.T) {
 	}
 
 	// --- Unknown budget: 404.
-	resp = doRequest(t, "GET", "/api/v1/budgets/00000000-0000-0000-0000-000000000000/utilization", nil)
-	requireStatus(t, resp, http.StatusNotFound)
+	resp = harness.DoRequest(t, "GET", "/api/v1/budgets/00000000-0000-0000-0000-000000000000/utilization", nil)
+	harness.RequireStatus(t, resp, http.StatusNotFound)
 	resp.Body.Close()
 }
 
 // Ingest is machine-to-machine (Praxis emits, possibly via an OTEL
 // Collector that forwards no management headers), so the events route
-// sits outside the tenant-scoped group: an event carries its tenant in
+// sits outside the harness.Tenant-scoped group: an event carries its harness.Tenant in
 // the payload and needs no X-Tenant header.
 func TestEventsIngest_NoTenantHeader(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	rate := map[string]any{
 		"name":  "e2e-no-header-rate",
 		"items": []map[string]any{{"resource": map[string]string{}, "costs": map[string]int64{"input_tokens": 1}}},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", rate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var rateCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &rateCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &rateCreated)
 	rateID := rateCreated["metadata"].(map[string]any)["id"].(string)
 
-	resp = doRequest(t, "POST", "/api/v1/budgets", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budgets", map[string]any{
 		"name": "e2e-no-header-budget", "limit": 1000,
 		"period_start":    time.Now().UTC().AddDate(0, 0, -10).Format(time.RFC3339),
 		"period_duration": "P1M", "renewal_type": "drain",
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var budgetCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &budgetCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &budgetCreated)
 	budgetID := budgetCreated["metadata"].(map[string]any)["id"].(string)
 
-	resp = doRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
 		"budget_ref": budgetID,
 		"rate_ref":   rateID,
-		"subjects":   []map[string]string{{"kind": "tenant", "name": tenant}},
+		"subjects":   []map[string]string{{"kind": "tenant", "name": harness.Tenant}},
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	resp.Body.Close()
 
-	// No X-Tenant header on the ingest call — the payload's tenant stands
+	// No X-Tenant header on the ingest call — the payload's harness.Tenant stands
 	// alone.
 	body, err := json.Marshal(map[string]any{
 		"specversion": "1.0",
@@ -1027,7 +1028,7 @@ func TestEventsIngest_NoTenantHeader(t *testing.T) {
 		"time":        time.Now().UTC().Format(time.RFC3339),
 		"data": map[string]any{
 			"request_id": "evt-no-header-1",
-			"identity":   map[string]any{"user": "alice", "tenant": tenant},
+			"identity":   map[string]any{"user": "alice", "tenant": harness.Tenant},
 			"resource":   map[string]string{"model": "e2e-no-header-model"},
 			"usage":      map[string]int64{"input_tokens": 42},
 		},
@@ -1035,26 +1036,26 @@ func TestEventsIngest_NoTenantHeader(t *testing.T) {
 	if err != nil {
 		t.Fatalf("marshal event: %v", err)
 	}
-	req, err := http.NewRequest(http.MethodPost, baseURL()+"/api/v1/events", bytes.NewReader(body))
+	req, err := http.NewRequest(http.MethodPost, harness.BaseURL()+"/api/v1/events", bytes.NewReader(body))
 	if err != nil {
 		t.Fatalf("new request: %v", err)
 	}
 	req.Header.Set("Content-Type", "application/json")
 	raw, err := http.DefaultClient.Do(req)
 	if err != nil {
-		t.Fatalf("post event without tenant header: %v", err)
+		t.Fatalf("post event without harness.Tenant header: %v", err)
 	}
 	defer raw.Body.Close()
 	if raw.StatusCode != http.StatusNoContent {
 		t.Fatalf("expected 204 ingesting without X-Tenant, got %d", raw.StatusCode)
 	}
 
-	// The event landed under the payload tenant: visible through the
-	// tenant-scoped usage query (which does send the header).
-	resp = doRequest(t, "GET", "/api/v1/usage?range=24h&group_by=model", nil)
-	requireStatus(t, resp, http.StatusOK)
+	// The event landed under the payload harness.Tenant: visible through the
+	// harness.Tenant-scoped usage query (which does send the header).
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&group_by=model", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
 	var result map[string]any
-	json.Unmarshal(readBody(t, resp), &result)
+	json.Unmarshal(harness.ReadBody(t, resp), &result)
 	found := false
 	for _, row := range result["data"].([]any) {
 		dims := row.(map[string]any)["dimensions"].(map[string]any)
@@ -1063,7 +1064,7 @@ func TestEventsIngest_NoTenantHeader(t *testing.T) {
 		}
 	}
 	if !found {
-		t.Fatalf("event ingested without X-Tenant not visible under its payload tenant: %v", result["data"])
+		t.Fatalf("event ingested without X-Tenant not visible under its payload harness.Tenant: %v", result["data"])
 	}
 }
 
@@ -1073,34 +1074,34 @@ func TestEventsIngest_NoTenantHeader(t *testing.T) {
 // repeatable). Same-key repeats are a disjunction — an event carries one
 // value per attribute — and different keys conjoin.
 func TestUsageAttributes(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	rate := map[string]any{
 		"name":  "e2e-attributes-rate",
 		"items": []map[string]any{{"resource": map[string]string{}, "costs": map[string]int64{"input_tokens": 2}}},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", rate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var rateCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &rateCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &rateCreated)
 	rateID := rateCreated["metadata"].(map[string]any)["id"].(string)
 
-	resp = doRequest(t, "POST", "/api/v1/budgets", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budgets", map[string]any{
 		"name": "e2e-attributes-budget", "limit": 100000,
 		"period_start":    time.Now().UTC().AddDate(0, 0, -10).Format(time.RFC3339),
 		"period_duration": "P1M", "renewal_type": "drain",
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var budgetCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &budgetCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &budgetCreated)
 	budgetID := budgetCreated["metadata"].(map[string]any)["id"].(string)
 
-	resp = doRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
 		"budget_ref": budgetID,
 		"rate_ref":   rateID,
-		"subjects":   []map[string]string{{"kind": "tenant", "name": tenant}},
+		"subjects":   []map[string]string{{"kind": "tenant", "name": harness.Tenant}},
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	resp.Body.Close()
 
 	// Three events: two subscriptions plus one event with no attributes
@@ -1110,7 +1111,7 @@ func TestUsageAttributes(t *testing.T) {
 	ingest := func(id, user string, attributes map[string]string) {
 		data := map[string]any{
 			"request_id": id,
-			"identity":   map[string]any{"user": user, "tenant": tenant},
+			"identity":   map[string]any{"user": user, "tenant": harness.Tenant},
 			"resource":   map[string]string{"model": "e2e-attributes-model"},
 			"usage":      map[string]int64{"input_tokens": 100},
 		}
@@ -1125,8 +1126,8 @@ func TestUsageAttributes(t *testing.T) {
 			"time":        time.Now().UTC().Format(time.RFC3339),
 			"data":        data,
 		}
-		resp := doRequest(t, "POST", "/api/v1/events", event)
-		requireStatus(t, resp, http.StatusNoContent)
+		resp := harness.DoRequest(t, "POST", "/api/v1/events", event)
+		harness.RequireStatus(t, resp, http.StatusNoContent)
 		resp.Body.Close()
 	}
 	ingest("evt-attr-1", "alice", map[string]string{"subscription": "gold", "region": "eu"})
@@ -1134,10 +1135,10 @@ func TestUsageAttributes(t *testing.T) {
 	ingest("evt-attr-3", "carol", nil)
 
 	groups := func(t *testing.T, query string) map[string]int64 {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=24h&"+query, nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&"+query, nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 		out := make(map[string]int64)
 		for _, row := range result["data"].([]any) {
 			bucket := row.(map[string]any)
@@ -1189,70 +1190,70 @@ func TestUsageAttributes(t *testing.T) {
 
 	// --- /usage/me: attribute dims allowed (identity dims are not), and
 	// the filter applies within the caller's own scope.
-	resp = doRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=24h&group_by=attr:subscription&attribute=subscription==gold", nil,
+	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=24h&group_by=attr:subscription&attribute=subscription==gold", nil,
 		map[string]string{"X-MaaS-Username": "alice"})
-	requireStatus(t, resp, http.StatusOK)
+	harness.RequireStatus(t, resp, http.StatusOK)
 	var meResult map[string]any
-	json.Unmarshal(readBody(t, resp), &meResult)
+	json.Unmarshal(harness.ReadBody(t, resp), &meResult)
 	meData := meResult["data"].([]any)
 	if len(meData) != 1 || meData[0].(map[string]any)["dimensions"].(map[string]any)["attr:subscription"] != "gold" {
 		t.Fatalf("/my/usage attribute group: %v", meData)
 	}
 
 	// --- Malformed filter: rejected, not ignored.
-	resp = doRequest(t, "GET", "/api/v1/usage?range=24h&attribute=subscription", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&attribute=subscription", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
-	resp = doRequest(t, "GET", "/api/v1/usage?range=24h&attribute=bad key==gold", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&attribute=bad key==gold", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
 }
 
 // The utilization collections: /utilization projects every budget in the
-// tenant (admin), /my/utilization projects the budgets governing the
+// harness.Tenant (admin), /my/utilization projects the budgets governing the
 // caller (self-scoped, no admin role) — with the caller's own spend
 // within each budget alongside the budget's total.
 func TestUtilizationCollections(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	rate := map[string]any{
 		"name":  "e2e-utilization-collections-rate",
 		"items": []map[string]any{{"resource": map[string]string{}, "costs": map[string]int64{"input_tokens": 2}}},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", rate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var rateCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &rateCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &rateCreated)
 	rateID := rateCreated["metadata"].(map[string]any)["id"].(string)
 
 	budgetIDFor := func(t *testing.T, name, subjectKind, subjectName string, limit int64) string {
-		resp := doRequest(t, "POST", "/api/v1/budgets", map[string]any{
+		resp := harness.DoRequest(t, "POST", "/api/v1/budgets", map[string]any{
 			"name": name, "limit": limit,
 			"period_start":    time.Now().UTC().AddDate(0, 0, -10).Format(time.RFC3339),
 			"period_duration": "P1M", "renewal_type": "drain",
 		})
-		requireStatus(t, resp, http.StatusCreated)
+		harness.RequireStatus(t, resp, http.StatusCreated)
 		var created map[string]any
-		json.Unmarshal(readBody(t, resp), &created)
+		json.Unmarshal(harness.ReadBody(t, resp), &created)
 		id := created["metadata"].(map[string]any)["id"].(string)
 
-		resp = doRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
+		resp = harness.DoRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
 			"budget_ref": id,
 			"rate_ref":   rateID,
 			"subjects":   []map[string]string{{"kind": subjectKind, "name": subjectName}},
 		})
-		requireStatus(t, resp, http.StatusCreated)
+		harness.RequireStatus(t, resp, http.StatusCreated)
 		resp.Body.Close()
 		return id
 	}
 	budgetIDFor(t, "e2e-uc-alice", "user", "alice", 1000)
-	budgetIDFor(t, "e2e-uc-tenant", "tenant", tenant, 5000)
+	budgetIDFor(t, "e2e-uc-harness.Tenant", "tenant", harness.Tenant, 5000)
 	budgetIDFor(t, "e2e-uc-bob", "user", "bob", 500)
 	budgetIDFor(t, "e2e-uc-group", "group", "ml-team", 800)
 	budgetIDFor(t, "e2e-uc-org", "organization", "research", 2000)
 
 	ingest := func(id, user string, tokens int64, groups ...string) {
-		identity := map[string]any{"user": user, "tenant": tenant}
+		identity := map[string]any{"user": user, "tenant": harness.Tenant}
 		if len(groups) > 0 {
 			identity["groups"] = groups
 			identity["organization"] = "research"
@@ -1270,8 +1271,8 @@ func TestUtilizationCollections(t *testing.T) {
 				"usage":      map[string]int64{"input_tokens": tokens},
 			},
 		}
-		resp := doRequest(t, "POST", "/api/v1/events", event)
-		requireStatus(t, resp, http.StatusNoContent)
+		resp := harness.DoRequest(t, "POST", "/api/v1/events", event)
+		harness.RequireStatus(t, resp, http.StatusNoContent)
 		resp.Body.Close()
 	}
 	ingest("evt-uc-1", "alice", 100, "ml-team") // 200 BU, group member
@@ -1288,17 +1289,17 @@ func TestUtilizationCollections(t *testing.T) {
 		return out
 	}
 
-	// --- Admin: every budget in the tenant, projected.
-	resp = doRequest(t, "GET", "/api/v1/utilization", nil)
-	requireStatus(t, resp, http.StatusOK)
-	admin := utilizationOf(readBody(t, resp))
+	// --- Admin: every budget in the harness.Tenant, projected.
+	resp = harness.DoRequest(t, "GET", "/api/v1/utilization", nil)
+	harness.RequireStatus(t, resp, http.StatusOK)
+	admin := utilizationOf(harness.ReadBody(t, resp))
 	if len(admin) != 5 {
 		t.Fatalf("admin utilization: expected 5 budgets, got %d (%v)", len(admin), admin)
 	}
 	if got := admin["e2e-uc-alice"]["spent"].(float64); got != 200 {
 		t.Fatalf("alice budget spent: got %v, want 200", got)
 	}
-	if got := admin["e2e-uc-tenant"]["spent"].(float64); got != 300 {
+	if got := admin["e2e-uc-harness.Tenant"]["spent"].(float64); got != 300 {
 		t.Fatalf("tenant budget spent (alice+bob): got %v, want 300", got)
 	}
 	if got := admin["e2e-uc-group"]["spent"].(float64); got != 200 {
@@ -1312,14 +1313,14 @@ func TestUtilizationCollections(t *testing.T) {
 	}
 
 	// --- Self-scoped without forwarded groups: alice sees her budget and
-	// the tenant budget — not bob's, not the group's — with her own spend
+	// the harness.Tenant budget — not bob's, not the group's — with her own spend
 	// alongside each total.
-	resp = doRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
+	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
 		map[string]string{"X-MaaS-Username": "alice"})
-	requireStatus(t, resp, http.StatusOK)
-	mine := utilizationOf(readBody(t, resp))
+	harness.RequireStatus(t, resp, http.StatusOK)
+	mine := utilizationOf(harness.ReadBody(t, resp))
 	if len(mine) != 2 {
-		t.Fatalf("alice utilization without groups: expected 2 budgets (personal + tenant), got %d (%v)", len(mine), mine)
+		t.Fatalf("alice utilization without groups: expected 2 budgets (personal + harness.Tenant), got %d (%v)", len(mine), mine)
 	}
 	if _, has := mine["e2e-uc-bob"]; has {
 		t.Fatalf("alice must not see bob's budget: %v", mine)
@@ -1330,21 +1331,21 @@ func TestUtilizationCollections(t *testing.T) {
 	if got := mine["e2e-uc-alice"]["my_spent"].(float64); got != 200 {
 		t.Fatalf("alice my_spent on personal budget: got %v, want 200", got)
 	}
-	if got := mine["e2e-uc-tenant"]["my_spent"].(float64); got != 200 {
-		t.Fatalf("alice my_spent on tenant budget: got %v, want 200", got)
+	if got := mine["e2e-uc-harness.Tenant"]["my_spent"].(float64); got != 200 {
+		t.Fatalf("alice my_spent on harness.Tenant budget: got %v, want 200", got)
 	}
-	if got := mine["e2e-uc-tenant"]["spent"].(float64); got != 300 {
+	if got := mine["e2e-uc-harness.Tenant"]["spent"].(float64); got != 300 {
 		t.Fatalf("tenant budget total from alice's view: got %v, want 300 (everyone's)", got)
 	}
 
 	// --- Self-scoped with forwarded groups: the group budget joins the
 	// view — alice's event charged it, so spent and my_spent are hers.
-	resp = doRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
+	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
 		map[string]string{"X-MaaS-Username": "alice", "X-MaaS-Group": "ml-team, platform-team"})
-	requireStatus(t, resp, http.StatusOK)
-	mine = utilizationOf(readBody(t, resp))
+	harness.RequireStatus(t, resp, http.StatusOK)
+	mine = utilizationOf(harness.ReadBody(t, resp))
 	if len(mine) != 3 {
-		t.Fatalf("alice utilization with groups: expected 3 budgets (personal + tenant + group), got %d (%v)", len(mine), mine)
+		t.Fatalf("alice utilization with groups: expected 3 budgets (personal + harness.Tenant + group), got %d (%v)", len(mine), mine)
 	}
 	if _, has := mine["e2e-uc-org"]; has {
 		t.Fatalf("alice without forwarded organization must not see the org budget: %v", mine)
@@ -1358,10 +1359,10 @@ func TestUtilizationCollections(t *testing.T) {
 
 	// --- With the organization forwarded too: all four subject kinds
 	// match — the full view admission governs by.
-	resp = doRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
+	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
 		map[string]string{"X-MaaS-Username": "alice", "X-MaaS-Group": "ml-team", "X-MaaS-Organization-ID": "research"})
-	requireStatus(t, resp, http.StatusOK)
-	mine = utilizationOf(readBody(t, resp))
+	harness.RequireStatus(t, resp, http.StatusOK)
+	mine = utilizationOf(harness.ReadBody(t, resp))
 	if len(mine) != 4 {
 		t.Fatalf("alice utilization with groups+org: expected 4 budgets, got %d (%v)", len(mine), mine)
 	}
@@ -1369,30 +1370,30 @@ func TestUtilizationCollections(t *testing.T) {
 		t.Fatalf("alice my_spent on org budget: got %v, want 200", got)
 	}
 
-	// --- A user with no personal budget still sees the tenant budget,
+	// --- A user with no personal budget still sees the harness.Tenant budget,
 	// with my_spent 0 (present, not omitted — 0 is an answer). Group
 	// membership without matching spend: my_spent 0 on the group pot.
-	resp = doRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
+	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/utilization", nil,
 		map[string]string{"X-MaaS-Username": "carol", "X-MaaS-Group": "ml-team"})
-	requireStatus(t, resp, http.StatusOK)
-	carol := utilizationOf(readBody(t, resp))
+	harness.RequireStatus(t, resp, http.StatusOK)
+	carol := utilizationOf(harness.ReadBody(t, resp))
 	if len(carol) != 2 {
-		t.Fatalf("carol utilization: expected 2 budgets (tenant + group), got %d (%v)", len(carol), carol)
+		t.Fatalf("carol utilization: expected 2 budgets (harness.Tenant + group), got %d (%v)", len(carol), carol)
 	}
-	if got, has := carol["e2e-uc-tenant"]["my_spent"].(float64); !has || got != 0 {
-		t.Fatalf("carol my_spent on tenant budget: got %v has=%v, want 0 present", got, has)
+	if got, has := carol["e2e-uc-harness.Tenant"]["my_spent"].(float64); !has || got != 0 {
+		t.Fatalf("carol my_spent on harness.Tenant budget: got %v has=%v, want 0 present", got, has)
 	}
 	if got, has := carol["e2e-uc-group"]["my_spent"].(float64); !has || got != 0 {
 		t.Fatalf("carol my_spent on group budget: got %v has=%v, want 0 present", got, has)
 	}
 
 	// --- No forwarded identity: a self-scoped endpoint must fail, not
-	// silently widen to the tenant.
-	resp = doRequest(t, "GET", "/api/v1/my/utilization", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	// silently widen to the harness.Tenant.
+	resp = harness.DoRequest(t, "GET", "/api/v1/my/utilization", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
-	resp = doRequest(t, "GET", "/api/v1/my/usage?range=24h", nil)
-	requireStatus(t, resp, http.StatusBadRequest)
+	resp = harness.DoRequest(t, "GET", "/api/v1/my/usage?range=24h", nil)
+	harness.RequireStatus(t, resp, http.StatusBadRequest)
 	resp.Body.Close()
 }
 
@@ -1400,35 +1401,35 @@ func TestUtilizationCollections(t *testing.T) {
 // charge time and aggregated into the usage buckets — exact across rate
 // changes, unlike recomputing usage × current rate client-side.
 func TestUsageCostBreakdown(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	rate := map[string]any{
 		"name": "e2e-breakdown-rate",
 		"items": []map[string]any{{"resource": map[string]string{"model": "e2e-bd-model"},
 			"costs": map[string]int64{"input_tokens": 3, "output_tokens": 15}}},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", rate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", rate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var rateCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &rateCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &rateCreated)
 	rateID := rateCreated["metadata"].(map[string]any)["id"].(string)
 
-	resp = doRequest(t, "POST", "/api/v1/budgets", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budgets", map[string]any{
 		"name": "e2e-breakdown-budget", "limit": 100000,
 		"period_start":    time.Now().UTC().AddDate(0, 0, -10).Format(time.RFC3339),
 		"period_duration": "P1M", "renewal_type": "drain",
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var budgetCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &budgetCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &budgetCreated)
 	budgetID := budgetCreated["metadata"].(map[string]any)["id"].(string)
 
-	resp = doRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
 		"budget_ref": budgetID,
 		"rate_ref":   rateID,
-		"subjects":   []map[string]string{{"kind": "tenant", "name": tenant}},
+		"subjects":   []map[string]string{{"kind": "tenant", "name": harness.Tenant}},
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	resp.Body.Close()
 
 	ingest := func(id, model string, usage map[string]int64) {
@@ -1440,13 +1441,13 @@ func TestUsageCostBreakdown(t *testing.T) {
 			"time":        time.Now().UTC().Format(time.RFC3339),
 			"data": map[string]any{
 				"request_id": id,
-				"identity":   map[string]any{"user": "alice", "tenant": tenant},
+				"identity":   map[string]any{"user": "alice", "tenant": harness.Tenant},
 				"resource":   map[string]string{"model": model},
 				"usage":      usage,
 			},
 		}
-		resp := doRequest(t, "POST", "/api/v1/events", event)
-		requireStatus(t, resp, http.StatusNoContent)
+		resp := harness.DoRequest(t, "POST", "/api/v1/events", event)
+		harness.RequireStatus(t, resp, http.StatusNoContent)
 		resp.Body.Close()
 	}
 	// 100*3 + 20*15 = 600; then 50*3 = 150. Flat total 750, split
@@ -1457,10 +1458,10 @@ func TestUsageCostBreakdown(t *testing.T) {
 	ingest("evt-bd-3", "e2e-bd-unmetered", map[string]int64{"input_tokens": 999})
 
 	bucketFor := func(query, dimKey, dimValue string) map[string]any {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=24h&"+query, nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&"+query, nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 		for _, row := range result["data"].([]any) {
 			bucket := row.(map[string]any)
 			if bucket["dimensions"].(map[string]any)[dimKey] == dimValue {
@@ -1504,10 +1505,10 @@ func TestUsageCostBreakdown(t *testing.T) {
 		t.Fatalf("budget bu_cost: got %v, want 750", got)
 	}
 	for _, row := range func() []any {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=24h&group_by=budget", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&group_by=budget", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 		return result["data"].([]any)
 	}() {
 		b := row.(map[string]any)
@@ -1519,11 +1520,11 @@ func TestUsageCostBreakdown(t *testing.T) {
 	}
 
 	// --- /my/usage: the same bucket shape, caller-scoped.
-	resp = doRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=24h&group_by=model", nil,
+	resp = harness.DoRequestWithHeaders(t, "GET", "/api/v1/my/usage?range=24h&group_by=model", nil,
 		map[string]string{"X-MaaS-Username": "alice"})
-	requireStatus(t, resp, http.StatusOK)
+	harness.RequireStatus(t, resp, http.StatusOK)
 	var mine map[string]any
-	json.Unmarshal(readBody(t, resp), &mine)
+	json.Unmarshal(harness.ReadBody(t, resp), &mine)
 	for _, row := range mine["data"].([]any) {
 		bucket := row.(map[string]any)
 		if bucket["dimensions"].(map[string]any)["model"] == "e2e-bd-model" {
@@ -1540,7 +1541,7 @@ func TestUsageCostBreakdown(t *testing.T) {
 // overage rate automatically. The rate_ref per charge row records which
 // rate was used, and group_by=rate splits spend into normal vs overage.
 func TestOverageRateApplication(t *testing.T) {
-	cleanup()
+	harness.Cleanup()
 
 	// Normal rate: input_tokens=2, output_tokens=10
 	normalRate := map[string]any{
@@ -1550,10 +1551,10 @@ func TestOverageRateApplication(t *testing.T) {
 			"costs":    map[string]int64{"input_tokens": 2, "output_tokens": 10},
 		}},
 	}
-	resp := doRequest(t, "POST", "/api/v1/rates", normalRate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp := harness.DoRequest(t, "POST", "/api/v1/rates", normalRate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var normalCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &normalCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &normalCreated)
 	normalRateID := normalCreated["metadata"].(map[string]any)["id"].(string)
 
 	// Overage rate: double the normal rate
@@ -1564,34 +1565,34 @@ func TestOverageRateApplication(t *testing.T) {
 			"costs":    map[string]int64{"input_tokens": 4, "output_tokens": 20},
 		}},
 	}
-	resp = doRequest(t, "POST", "/api/v1/rates", overageRate)
-	requireStatus(t, resp, http.StatusCreated)
+	resp = harness.DoRequest(t, "POST", "/api/v1/rates", overageRate)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var overageCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &overageCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &overageCreated)
 	overageRateID := overageCreated["metadata"].(map[string]any)["id"].(string)
 
-	// Budget with a small limit: 500 BU. First event will cost 400 BU
+	// Budget with a small Limit: 500 BU. First event will cost 400 BU
 	// (100*2 + 20*10), leaving 100. Second event costs 400 again, pushing
 	// to -300 — overage. Third event sees the negative balance and uses
 	// the overage rate.
-	resp = doRequest(t, "POST", "/api/v1/budgets", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budgets", map[string]any{
 		"name": "e2e-overage-budget", "limit": 500,
 		"period_start":    time.Now().UTC().AddDate(0, 0, -10).Format(time.RFC3339),
 		"period_duration": "P1M", "renewal_type": "drain",
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	var budgetCreated map[string]any
-	json.Unmarshal(readBody(t, resp), &budgetCreated)
+	json.Unmarshal(harness.ReadBody(t, resp), &budgetCreated)
 	budgetID := budgetCreated["metadata"].(map[string]any)["id"].(string)
 
 	// Soft overage policy with the overage rate.
-	resp = doRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
+	resp = harness.DoRequest(t, "POST", "/api/v1/budget_policies", map[string]any{
 		"budget_ref": budgetID,
 		"rate_ref":   normalRateID,
-		"subjects":   []map[string]string{{"kind": "tenant", "name": tenant}},
+		"subjects":   []map[string]string{{"kind": "tenant", "name": harness.Tenant}},
 		"overage":    map[string]any{"rate_ref": overageRateID},
 	})
-	requireStatus(t, resp, http.StatusCreated)
+	harness.RequireStatus(t, resp, http.StatusCreated)
 	resp.Body.Close()
 
 	ingest := func(id string, inputTokens, outputTokens int64) {
@@ -1603,13 +1604,13 @@ func TestOverageRateApplication(t *testing.T) {
 			"time":        time.Now().UTC().Format(time.RFC3339),
 			"data": map[string]any{
 				"request_id": id,
-				"identity":   map[string]any{"user": "alice", "tenant": tenant},
+				"identity":   map[string]any{"user": "alice", "tenant": harness.Tenant},
 				"resource":   map[string]string{"model": "e2e-overage-model"},
 				"usage":      map[string]int64{"input_tokens": inputTokens, "output_tokens": outputTokens},
 			},
 		}
-		resp := doRequest(t, "POST", "/api/v1/events", event)
-		requireStatus(t, resp, http.StatusNoContent)
+		resp := harness.DoRequest(t, "POST", "/api/v1/events", event)
+		harness.RequireStatus(t, resp, http.StatusNoContent)
 		resp.Body.Close()
 	}
 
@@ -1624,10 +1625,10 @@ func TestOverageRateApplication(t *testing.T) {
 
 	// --- group_by=rate: two groups, one per rate used.
 	t.Run("group_by_rate", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=24h&group_by=rate", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&group_by=rate", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		groups := map[string]map[string]any{}
@@ -1675,10 +1676,10 @@ func TestOverageRateApplication(t *testing.T) {
 
 	// --- group_by=rate,budget: rates compose with the budget dimension.
 	t.Run("group_by_rate_budget", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=24h&group_by=rate,budget", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=24h&group_by=rate,budget", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		// All events charged the same budget, so we get 2 groups:
@@ -1700,10 +1701,10 @@ func TestOverageRateApplication(t *testing.T) {
 
 	// --- Flat query: total cost is 800 + 800 = 1600 BU.
 	t.Run("flat_total", func(t *testing.T) {
-		resp := doRequest(t, "GET", "/api/v1/usage?range=24h", nil)
-		requireStatus(t, resp, http.StatusOK)
+		resp := harness.DoRequest(t, "GET", "/api/v1/usage?range=24h", nil)
+		harness.RequireStatus(t, resp, http.StatusOK)
 		var result map[string]any
-		json.Unmarshal(readBody(t, resp), &result)
+		json.Unmarshal(harness.ReadBody(t, resp), &result)
 
 		data := result["data"].([]any)
 		if len(data) != 1 {
