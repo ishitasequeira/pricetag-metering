@@ -163,7 +163,7 @@ upgrade convergence.
 
 > **Note:** always run the e2e suite with `-count=1` (as `make test-e2e` does).
 > The tests depend on a running service and live data stores, which are not part
-> of the test binary's cache key — a plain `go test ./e2e-tests/` can replay a
+> of the test binary's cache key — a plain `go test ./e2e-tests/tier1/` can replay a
 > stale cached result and print a pass without sending any requests.
 
 ## Architecture

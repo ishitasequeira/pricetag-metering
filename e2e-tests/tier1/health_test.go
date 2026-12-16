@@ -16,5 +16,3 @@ func TestHealth(t *testing.T) {
 		t.Fatalf("expected 200 from /health, got %d", resp.StatusCode)
 	}
 }
-
-// --- Tenant isolation ---

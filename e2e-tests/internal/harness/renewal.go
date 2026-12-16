@@ -117,7 +117,9 @@ func WaitForReconcile(t *testing.T, baseline time.Time) {
 		t.Fatalf("parse reconcile interval %q from /health: %v", health.ReconcileInterval, err)
 	}
 	if interval > time.Minute {
-		t.Skipf("reconcile interval %s is too slow for an e2e wait; configure renewal.reconcileInterval smaller to enable this test", interval)
+		// Not a skip: recovery after Redis loss is the contract this test
+		// exists to prove, and a green run without it hides a broken rebuild.
+		t.Fatalf("reconcile interval %s is too slow for an e2e wait; run the stack with renewal.reconcileInterval under a minute (the compose config uses 10s)", interval)
 	}
 
 	// One interval plus a margin for the reconcile pass's own work.

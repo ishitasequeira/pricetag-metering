@@ -17,7 +17,11 @@ import (
 // state the API's deletes cannot reach (balance counters and admission flags)
 // is dropped at the end.
 func RunMain(m *testing.M) {
+	// Redis state is cleared on both sides: an interrupted run skips the
+	// trailing cleanup, and stale balances or flags would then be the first
+	// thing the next tier asserts against.
 	Cleanup()
+	CleanupRedis()
 	code := m.Run()
 	Cleanup()
 	CleanupRedis()

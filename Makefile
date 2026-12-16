@@ -18,8 +18,8 @@ test-rust:
 
 # Rust admission crate: build the library and examples. --examples
 # includes the admission-check CLI harness the e2e suite invokes; the
-# Go e2e tests also build it themselves (skipping when cargo is
-# missing), so this target is a convenience, not a prerequisite.
+# Go e2e tests also build it themselves and fail, not skip, when cargo
+# is missing; this target is a convenience, not a prerequisite.
 rust-build:
 	cargo build --manifest-path metering-admission/Cargo.toml --examples
 

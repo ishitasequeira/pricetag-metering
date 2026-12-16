@@ -362,5 +362,3 @@ func TestBudgetPolicies_SoftOverage(t *testing.T) {
 		t.Fatal("expected deduct_overage to be true")
 	}
 }
-
-// --- Tenant header ---
