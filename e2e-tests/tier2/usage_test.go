@@ -821,15 +821,21 @@ func TestUsageCostBreakdown(t *testing.T) {
 		map[string]string{"X-MaaS-Username": "alice"})
 	harness.RequireStatus(t, resp, http.StatusOK)
 	var mine map[string]any
-	json.Unmarshal(harness.ReadBody(t, resp), &mine)
+	harness.JSONUnmarshal(t, harness.ReadBody(t, resp), &mine)
+	found := false
 	for _, row := range mine["data"].([]any) {
 		bucket := row.(map[string]any)
-		if bucket["dimensions"].(map[string]any)["model"] == "e2e-bd-model" {
-			bd := bucket["bu_cost_breakdown"].(map[string]any)
-			if got := bd["input_tokens"].(float64); got != 450 {
-				t.Fatalf("/my/usage breakdown input_tokens: got %v, want 450", got)
-			}
+		if bucket["dimensions"].(map[string]any)["model"] != "e2e-bd-model" {
+			continue
 		}
+		found = true
+		bd := bucket["bu_cost_breakdown"].(map[string]any)
+		if got := bd["input_tokens"].(float64); got != 450 {
+			t.Fatalf("/my/usage breakdown input_tokens: got %v, want 450", got)
+		}
+	}
+	if !found {
+		t.Fatalf("/my/usage: no bucket for model e2e-bd-model, so nothing was asserted (data=%v)", mine["data"])
 	}
 }
 
