@@ -46,3 +46,43 @@ jobs:
 
       - name: Rust unit tests
         run: make test-rust
+
+  # The e2e suite runs the service against the same embedded migrations as
+  # production: compose provides an empty metering database and Redis, the
+  # service applies the schema at startup (RHAI-150840). The proxy side is
+  # simulated at the API boundary — X-Tenant/forwarded-identity headers and
+  # direct CloudEvent POSTs — so no MaaS/gateway dependency exists here.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+        with:
+          toolchain: 1.96.0
+
+      - name: Start the local e2e stack
+        run: |
+          mkdir -p .local
+          cp deploy/local-config.yaml.example .local/config.yaml
+          make e2e-up
+
+      - name: Start the metering service
+        run: |
+          go build -o /tmp/metering-service ./cmd/metering-service
+          /tmp/metering-service --config-dir .local --debug > /tmp/metering.log 2>&1 &
+          timeout 120 bash -c 'until curl -sf http://localhost:8080/health >/dev/null; do sleep 1; done'
+
+      - name: E2E tests
+        run: make test-e2e
+
+      - name: Service log
+        if: failure()
+        run: cat /tmp/metering.log
