@@ -131,7 +131,8 @@ Alerting is handled by the operator's existing Prometheus/Alertmanager infrastru
 ```bash
 make run        # start the service against .local/config.yaml
 make test       # unit tests
-make test-e2e   # e2e tests (requires the service, PostgreSQL, and Redis to be up)
+make test-e2e          # all tiers (service, PostgreSQL, Redis, and cargo must be up)
+make test-e2e-tier1    # core enforcement only; tier2/tier3 cover the rest
 ```
 
 ### Local e2e stack
