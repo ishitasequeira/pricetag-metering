@@ -72,6 +72,17 @@ impl AdmissionClient {
         let key_strs = keys.all();
         let values = self.store.get(key_strs).await?;
 
+        // Folding with zip would silently drop keys the store did not answer
+        // for, turning a short read into an allow. Fail instead: an
+        // unreadable flag must never look like a healthy budget.
+        if values.len() != key_strs.len() {
+            return Err(AdmissionError::Backend(format!(
+                "store returned {} values for {} keys",
+                values.len(),
+                key_strs.len()
+            )));
+        }
+
         let mut result = AdmissionResult::Allowed;
         for (key, value) in key_strs.iter().zip(values.iter()) {
             if let Some(v) = value {
@@ -137,6 +148,23 @@ mod tests {
         [("model", "claude-sonnet-5-5")].into_iter().collect()
     }
 
+    struct FailingStore;
+
+    #[async_trait]
+    impl KVStore for FailingStore {
+        async fn get(&self, _keys: &[String]) -> Result<Vec<Option<String>>, AdmissionError> {
+            Err(AdmissionError::Timeout)
+        }
+    }
+
+    fn check_err(client: AdmissionClient) -> AdmissionError {
+        tokio::runtime::Builder::new_current_thread()
+            .build()
+            .unwrap()
+            .block_on(client.check_admission(&identity(), &resource()))
+            .expect_err("the read did not succeed")
+    }
+
     fn check(values: Vec<Option<String>>) -> AdmissionResult {
         let client = client(values);
         tokio::runtime::Builder::new_current_thread()
@@ -144,6 +172,23 @@ mod tests {
             .unwrap()
             .block_on(client.check_admission(&identity(), &resource()))
             .unwrap()
+    }
+
+    // A store failure must surface to the caller. Folding it into Allowed
+    // would admit traffic on a Redis outage, which is the fail-open case the
+    // ADR has not settled — so the crate must not decide it silently.
+    #[test]
+    fn check_admission_propagates_store_error() {
+        let err = check_err(AdmissionClient::new_with_store(Box::new(FailingStore)));
+        assert!(matches!(err, AdmissionError::Timeout), "got {err:?}");
+    }
+
+    // A short read means some flags were never examined; treating the
+    // missing ones as absent would read as a healthy budget.
+    #[test]
+    fn check_admission_rejects_short_store_result() {
+        let err = check_err(client(vec![Some("allow".into())]));
+        assert!(matches!(&err, AdmissionError::Backend(_)), "got {err:?}");
     }
 
     #[test]
