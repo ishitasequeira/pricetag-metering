@@ -69,9 +69,9 @@ type CrateIdentity struct {
 	Organization string
 }
 
-// CrateCheck runs the crate's harness against the stack's Redis for the
+// crateCheck runs the crate's harness against the stack's Redis for the
 // test's resource and returns its folded decision: "allow", "over" or "deny".
-func CrateCheck(t *testing.T, at *AdmissionTest, id CrateIdentity) string {
+func crateCheck(t *testing.T, at *AdmissionTest, id CrateIdentity) string {
 	t.Helper()
 
 	args := []string{"--url", RedisURL(), "--tenant", Tenant}
@@ -107,7 +107,7 @@ func CrateCheck(t *testing.T, at *AdmissionTest, id CrateIdentity) string {
 // ExpectCrate asserts the crate's decision for the given identity.
 func ExpectCrate(t *testing.T, at *AdmissionTest, id CrateIdentity, want string) {
 	t.Helper()
-	if got := CrateCheck(t, at, id); got != want {
+	if got := crateCheck(t, at, id); got != want {
 		t.Fatalf("crate decision for %+v: expected %s, got %s", id, want, got)
 	}
 }

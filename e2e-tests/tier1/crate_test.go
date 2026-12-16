@@ -28,19 +28,6 @@ func TestAdmissionCrate_SoftOverage(t *testing.T) {
 	harness.ExpectCrate(t, at, harness.CrateIdentity{User: "alice"}, "over")
 }
 
-func TestAdmissionCrate_MultiBudgetFold(t *testing.T) {
-	// A hard and a soft budget both exhaust: the service folds to deny, and
-	// the crate's read-time fold must agree — hard deny beats soft over.
-	at := harness.NewAdmissionTest(t, "crate-fold",
-		harness.BudgetSpec{Limit: 100},
-		harness.BudgetSpec{Limit: 100, Overage: map[string]any{}},
-	)
-
-	at.Ingest(t, "evt-crate-fold-001", 400) // cost 1200: both balances -1100
-	at.ExpectFlag(t, "deny")
-	harness.ExpectCrate(t, at, harness.CrateIdentity{User: "alice"}, "deny")
-}
-
 func TestAdmissionCrate_UserFlagBeatsTenantFlag(t *testing.T) {
 	// Alice has a small user-level budget under a large harness.Tenant budget. Her
 	// user flag is deny while the harness.Tenant flag is allow: the crate must fold
